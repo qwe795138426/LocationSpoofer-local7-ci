@@ -470,21 +470,6 @@ internal fun MainViewModel.toggleCollectedLocationFavorite(
     }
 }
 
-/**
- * 编辑采集点坐标后，同步更新它对应的收藏记录坐标（按 sourceLocationId 关联），
- * 避免收藏因为坐标变了而找不到关联、变成孤儿数据。老版本收藏（没有 sourceLocationId）
- * 本来就是按坐标关联的独立快照，不受这次编辑影响，这里也不会去动它们。
- */
-
-internal fun MainViewModel.syncFavoriteCoordinateIfExists(locationId: Long, newLat: Double, newLng: Double) {
-    val existing = settingsRepository.getSavedLocations()
-        .firstOrNull { it.sourceLocationId == locationId } ?: return
-    if (existing.lat == newLat && existing.lng == newLng) return
-    settingsRepository.removeSavedLocation(existing)
-    settingsRepository.addSavedLocation(existing.copy(lat = newLat, lng = newLng))
-    _uiState.update { it.copy(savedLocations = settingsRepository.getSavedLocations()) }
-}
-
 internal fun MainViewModel.removeSavedLocation(location: SavedLocation) {
     settingsRepository.removeSavedLocation(location)
     _uiState.update { it.copy(savedLocations = settingsRepository.getSavedLocations()) }

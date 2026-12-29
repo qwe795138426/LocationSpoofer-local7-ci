@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vincenthzr.locationspoofer.mapless.SearchRequestGate
 import com.vincenthzr.locationspoofer.ui.R
 import com.vincenthzr.locationspoofer.data.model.AppState
 import com.vincenthzr.locationspoofer.data.model.SearchMode
@@ -134,8 +135,13 @@ fun LocationTab(
     var showLocalDataDialog by remember { mutableStateOf(false) }
     var showManualWgs84Dialog by remember { mutableStateOf(false) }
     var locationRequestId by remember { mutableIntStateOf(0) }
+    val searchGate = remember { SearchRequestGate() }
+    DisposableEffect(Unit) { onDispose { searchGate.invalidate() } }
     LaunchedEffect(isActive) {
         if (!isActive) {
+            searchGate.invalidate()
+            onIntent(SpoofingIntent.HideSearchResults)
+            onIntent(SpoofingIntent.SetSearchActive(false))
             showManualWgs84Dialog = false
             locationRequestId++
         }
@@ -231,46 +237,32 @@ fun LocationTab(
     val submitSearch: () -> Unit = {
         focusManager.clearFocus()
         keyboardController?.hide()
+        val query = spoofingUiState.searchQuery
+        val token = searchGate.start()
+        onIntent(SpoofingIntent.HideSearchResults)
+        fun accept(results: List<AppPoiItem>) {
+            val current = viewModel.spoofingUiState.value
+            if (!searchGate.accepts(token) || !tabIsActive || !current.isSearchActive || current.searchQuery != query) return
+            onIntent(SpoofingIntent.SetSearchResults(results = results, show = true, query = query))
+        }
         val now = System.currentTimeMillis()
         val hasRecentSearchCache =
             spoofingUiState.searchResults.isNotEmpty() &&
-                    spoofingUiState.cachedSearchQuery == spoofingUiState.searchQuery &&
+                    spoofingUiState.cachedSearchQuery == query &&
                     now - spoofingUiState.cachedSearchAt <= searchCacheDurationMs
 
         if (hasRecentSearchCache) {
-            onIntent(
-                SpoofingIntent.SetSearchResults(
-                    results = spoofingUiState.searchResults,
-                    show = true,
-                    query = spoofingUiState.searchQuery
-                )
-            )
+            accept(spoofingUiState.searchResults)
         } else if (uiState.searchMode == SearchMode.LOCAL) {
-            coroutineScope.launch {
-                val results = viewModel.performLocalSearch()
-                onIntent(
-                    SpoofingIntent.SetSearchResults(
-                        results = results,
-                        show = true,
-                        query = spoofingUiState.searchQuery
-                    )
-                )
-            }
-        } else if (spoofingUiState.searchQuery.isNotBlank()) {
+            coroutineScope.launch { accept(viewModel.performLocalSearch()) }
+        } else if (query.isNotBlank()) {
             performPoiSearch(
                 context = context,
                 mapEngine = uiState.mapEngine,
-                keyword = spoofingUiState.searchQuery,
-                isDomestic = viewModel.isDomesticEnvironment()
-            ) { results ->
-                onIntent(
-                    SpoofingIntent.SetSearchResults(
-                        results = results,
-                        show = true,
-                        query = spoofingUiState.searchQuery
-                    )
-                )
-            }
+                keyword = query,
+                isDomestic = viewModel.isDomesticEnvironment(),
+                onResult = ::accept
+            )
         }
     }
 
@@ -282,6 +274,8 @@ fun LocationTab(
     }
 
     BackHandler(enabled = isSearching) {
+        searchGate.invalidate()
+        onIntent(SpoofingIntent.HideSearchResults)
         focusManager.clearFocus()
         keyboardController?.hide()
         onIntent(SpoofingIntent.SetSearchActive(false))
@@ -488,8 +482,8 @@ fun LocationTab(
                             HomeSearchBar(
                                 query = spoofingUiState.searchQuery,
                                 searchMode = uiState.searchMode,
-                                onSearchModeChange = viewModel::setSearchMode,
-                                onQueryChange = { onIntent(SpoofingIntent.UpdateSearchQuery(it)) },
+                                onSearchModeChange = { searchGate.invalidate(); onIntent(SpoofingIntent.ClearSearchResults()); viewModel.setSearchMode(it) },
+                                onQueryChange = { searchGate.invalidate(); onIntent(SpoofingIntent.UpdateSearchQuery(it)); onIntent(SpoofingIntent.HideSearchResults) },
                                 onSearch = submitSearch,
                                 onFocus = { onIntent(SpoofingIntent.SetSearchActive(true)) },
                                 modifier = searchModifier.then(barModifier),
@@ -532,8 +526,8 @@ fun LocationTab(
                         HomeSearchBar(
                             query = spoofingUiState.searchQuery,
                             searchMode = uiState.searchMode,
-                            onSearchModeChange = viewModel::setSearchMode,
-                            onQueryChange = { onIntent(SpoofingIntent.UpdateSearchQuery(it)) },
+                            onSearchModeChange = { searchGate.invalidate(); onIntent(SpoofingIntent.ClearSearchResults()); viewModel.setSearchMode(it) },
+                            onQueryChange = { searchGate.invalidate(); onIntent(SpoofingIntent.UpdateSearchQuery(it)); onIntent(SpoofingIntent.HideSearchResults) },
                             onSearch = submitSearch,
                             onFocus = { onIntent(SpoofingIntent.SetSearchActive(true)) },
                             modifier = searchModifier
@@ -568,6 +562,7 @@ fun LocationTab(
                                                         poi.lng,
                                                         17.5f
                                                     )
+                                                    searchGate.invalidate()
                                                     onIntent(SpoofingIntent.HideSearchResults)
                                                     onIntent(SpoofingIntent.SetSearchActive(false))
                                                 }

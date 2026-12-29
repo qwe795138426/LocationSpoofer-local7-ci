@@ -49,6 +49,8 @@ import com.vincenthzr.locationspoofer.ui.components.routeLoadAction
 import com.vincenthzr.locationspoofer.viewmodel.saveCollectionRouteInfo
 import com.vincenthzr.locationspoofer.viewmodel.deleteCollectedRoute
 import com.vincenthzr.locationspoofer.viewmodel.selectCollectedLocation
+import com.vincenthzr.locationspoofer.viewmodel.updateManageDataMetadata
+import com.vincenthzr.locationspoofer.data.model.canRefreshEditedRecord
 import com.vincenthzr.locationspoofer.viewmodel.syncFavoriteCoordinateIfExists
 import com.vincenthzr.locationspoofer.viewmodel.toggleCollectedLocationFavorite
 import org.koin.androidx.compose.koinViewModel
@@ -65,6 +67,9 @@ fun ManageDataScreen(
     val context = LocalContext.current
     var mapController by remember { mutableStateOf<AppMapController?>(null) }
     var editingItem by remember { mutableStateOf<CompleteLocation?>(null) }
+    var savingMetadata by remember { mutableStateOf(false) }
+    var screenActive by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) { onDispose { screenActive = false } }
     var itemToDelete by remember { mutableStateOf<CompleteLocation?>(null) }
 
     val manageDataUiState by manageDataViewModel.uiState.collectAsState()
@@ -401,25 +406,32 @@ fun ManageDataScreen(
         ModernEditDataDialog(
             item = currentItem,
             isDark = isDark,
-            onDismiss = { editingItem = null },
+            isSaving = savingMetadata,
+            onDismiss = { if (!savingMetadata) editingItem = null },
             onSave = { lat, lng, placeName, remark, selectedWifiBssid, selectedBluetoothAddress, selectedCellKey ->
-                manageDataViewModel.updateManageDataMetadata(
-                    currentItem.location.id,
-                    lat,
-                    lng,
-                    placeName,
-                    remark,
-                    selectedWifiBssid,
-                    selectedBluetoothAddress,
-                    selectedCellKey
-                )
-                // 坐标可能被改了，同步一下这条记录对应的收藏（如果有），
-                // 不然收藏会因为坐标变了而找不到关联、变成孤儿数据。
-                viewModel.syncFavoriteCoordinateIfExists(currentItem.location.id, lat, lng)
-                viewModel.selectCollectedLocation(currentItem.location.id) { accepted ->
-                    if (!accepted) Toast.makeText(context, R.string.mapless_collected_not_selected, Toast.LENGTH_SHORT).show()
+                if (!savingMetadata) {
+                    savingMetadata = true
+                    val selectionBeforeSave = viewModel.uiState.value
+                    val original = requireNotNull(editingItem).location
+                    manageDataViewModel.updateManageDataMetadata(
+                        currentItem.location.id, lat, lng, placeName, remark,
+                        selectedWifiBssid, selectedBluetoothAddress, selectedCellKey,
+                        original.lat, original.lng, original.placeName, original.remark
+                    ) { saved ->
+                        savingMetadata = false
+                        if (saved) {
+                            viewModel.syncFavoriteCoordinateIfExists(currentItem.location.id, lat, lng)
+                            if (screenActive && selectionBeforeSave.canRefreshEditedRecord(viewModel.uiState.value, currentItem.location.id)) {
+                                viewModel.selectCollectedLocation(currentItem.location.id) { accepted ->
+                                    if (!accepted && screenActive) Toast.makeText(context, R.string.mapless_collected_not_selected, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            if (screenActive) editingItem = null
+                        } else if (screenActive) {
+                            Toast.makeText(context, R.string.record_save_failed, Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }
-                editingItem = null
             },
             onSaveWifi = { bssid, ssid, frequency, level, capabilities, vendor, isConnected, isDesignated ->
                 manageDataViewModel.saveOrUpdateLocationWifi(

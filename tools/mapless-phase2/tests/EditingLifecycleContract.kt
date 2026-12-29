@@ -1,0 +1,90 @@
+package com.vincenthzr.locationspoofer.viewmodel
+
+import com.vincenthzr.locationspoofer.data.model.*
+import com.vincenthzr.locationspoofer.mapless.CollectedCoordinateEdit
+import com.vincenthzr.locationspoofer.mapless.ManualCoordinateSelection
+import com.vincenthzr.locationspoofer.mapless.SearchRequestGate
+import com.vincenthzr.locationspoofer.utils.CoordinateUtils
+import java.nio.file.Files
+import kotlinx.coroutines.*
+
+/** Synthetic JVM tests; Room, Compose, Android lifecycle and actual services are not involved. */
+fun main() = runBlocking {
+    withTimeout(8_000) {
+        val original = CoordinateUtils.wgs84ToGcj02(39.9, 116.4)
+        val edit = CollectedCoordinateEdit(original.lat, original.lng, true)
+        check(edit.parse(edit.initialLatitude, edit.initialLongitude) == original)
+        val next = requireNotNull(ManualCoordinateSelection.parse("31.2", "121.5"))
+        check(edit.parse("31.2", "121.5") == CoordinateUtils.LatLng(next.gcjLatitude, next.gcjLongitude))
+        check(edit.parse("NaN", "121") == null && edit.parse("91", "0") == null && edit.parse("", "0") == null)
+        val mapped = CollectedCoordinateEdit(10.123456789, 20.987654321, false)
+        check(mapped.parse(mapped.initialLatitude, mapped.initialLongitude) == CoordinateUtils.LatLng(10.123456789, 20.987654321))
+        check(mapped.parse("Infinity", "0") == null)
+
+        val gate = SearchRequestGate()
+        val old = gate.start(); val newer = gate.start()
+        check(!gate.accepts(old) && gate.accepts(newer))
+        gate.invalidate() // input changed / back / tab exit
+        check(!gate.accepts(newer))
+        val refreshed = gate.start()
+        check(gate.accepts(refreshed) && !gate.accepts(newer))
+        gate.invalidate(); check(!gate.accepts(refreshed))
+
+        val selected = AppState(pinnedCollectedLocationId = 7, latitudeInput = "1", longitudeInput = "2", mapConfirmedPoint = 1.0 to 2.0)
+        check(selected.canRefreshEditedRecord(selected.copy(), 7))
+        check(!selected.canRefreshEditedRecord(selected.copy(latitudeInput = "3"), 7))
+        check(!selected.canRefreshEditedRecord(selected.copy(mapConfirmedPoint = 1.0 to 2.0), 7))
+        check(!selected.canRefreshEditedRecord(selected.copy(isContinuousScanning = true), 7))
+        check(!selected.canRefreshEditedRecord(selected.copy(pinnedCollectedLocationId = 8), 7))
+        check(!selected.canRefreshEditedRecord(selected, 8))
+
+        val favorites = MainViewModel()
+        favorites.settingsRepository.addSavedLocation(SavedLocation("linked", 1.0, 2.0, wifiJson = "synthetic-wifi", sourceLocationId = 7))
+        favorites.settingsRepository.addSavedLocation(SavedLocation("legacy", 1.0, 2.0))
+        favorites.syncFavoriteCoordinateIfExists(7, 3.0, 4.0)
+        val updatedFavorites = favorites.settingsRepository.getSavedLocations()
+        check(favorites.settingsRepository.listWrites == 1 && updatedFavorites.size == 2)
+        check(updatedFavorites[0].lat == 3.0 && updatedFavorites[0].wifiJson == "synthetic-wifi")
+        check(updatedFavorites[1].lat == 1.0 && updatedFavorites[1].sourceLocationId == null)
+        favorites.syncFavoriteCoordinateIfExists(7, 3.0, 4.0)
+        check(favorites.settingsRepository.listWrites == 1)
+
+        suspend fun metadata(rows: Int, fail: Boolean): Boolean {
+            val owner = ManageDataViewModel()
+            owner.environmentDao.rows = rows; owner.environmentDao.fail = fail
+            val done = CompletableDeferred<Boolean>()
+            owner.updateManageDataMetadata(7, 1.0, 2.0, "new", "remark", null, null, null,
+                3.0, 4.0, "old", "remark") { result ->
+                if (result) check(owner.environmentDao.committed)
+                done.complete(result)
+            }
+            owner.environmentDao.started.await()
+            check(!done.isCompleted)
+            owner.environmentDao.gate.complete(Unit)
+            return done.await()
+        }
+        check(metadata(1, false))
+        check(!metadata(0, false))
+        check(!metadata(1, true))
+
+        val path = Files.createTempFile("mapless-route-synthetic-", ".json")
+        try {
+            val points = mutableListOf(RoutePoint(1.0, 2.0), RoutePoint(3.0, 4.0, 5.0))
+            val request = RouteSave(points)
+            points.clear() // save owns its original draft
+            request.submit("synthetic") { _, saved -> Files.writeString(path, SavedRouteJson.encode(saved)) }
+            check(request.state.value == RouteSaveStatus.SAVED)
+            check(SavedRouteJson.decode(Files.readString(path)) == listOf(RoutePoint(1.0, 2.0), RoutePoint(3.0, 4.0, 5.0)))
+            check(SavedRouteJson.decode("[{\"lat\":1,\"lng\":2}]") == listOf(RoutePoint(1.0, 2.0)))
+            val pending = RouteSave(listOf(RoutePoint(7.0, 8.0)))
+            val started = CompletableDeferred<Unit>()
+            val job = launch(start = CoroutineStart.UNDISPATCHED) {
+                pending.submit("not committed") { _, _ -> started.complete(Unit); awaitCancellation() }
+            }
+            started.await(); job.cancelAndJoin()
+            check(pending.state.value == RouteSaveStatus.EDITING)
+            check(SavedRouteJson.decode(Files.readString(path)).size == 2)
+        } finally { Files.deleteIfExists(path) }
+    }
+    println("PASS: synthetic coordinate edit, search generation/exit, metadata commit ordering and route JSON save/reopen/cancel")
+}

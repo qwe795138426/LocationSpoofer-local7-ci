@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class ManageDataViewModel(private val environmentDao: EnvironmentDao) : ViewModel() {
+class ManageDataViewModel(internal val environmentDao: EnvironmentDao) : ViewModel() {
     private val _uiState = MutableStateFlow(ManageDataUiState())
     val uiState: StateFlow<ManageDataUiState> = _uiState.asStateFlow()
     private var observationJob: Job? = null
@@ -44,30 +44,6 @@ class ManageDataViewModel(private val environmentDao: EnvironmentDao) : ViewMode
     fun deleteManageDataSingle(id: Long) {
         viewModelScope.launch(Dispatchers.IO) {
             environmentDao.deleteLocation(id)
-        }
-    }
-
-    fun updateManageDataMetadata(
-        id: Long,
-        lat: Double,
-        lng: Double,
-        placeName: String,
-        remark: String,
-        selectedWifiBssid: String?,
-        selectedBluetoothAddress: String?,
-        selectedCellKey: String?
-    ) {
-        viewModelScope.launch(Dispatchers.IO) {
-            environmentDao.updateMetadata(
-                id,
-                lat,
-                lng,
-                placeName,
-                remark,
-                selectedWifiBssid,
-                selectedBluetoothAddress,
-                selectedCellKey
-            )
         }
     }
 

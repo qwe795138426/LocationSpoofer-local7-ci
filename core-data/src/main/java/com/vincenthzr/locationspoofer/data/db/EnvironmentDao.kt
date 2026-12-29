@@ -214,6 +214,9 @@ interface EnvironmentDao {
     @Query("UPDATE location_records SET lat = :lat, lng = :lng, placeName = :placeName, remark = :remark, selectedWifiBssid = :selectedWifiBssid, selectedBluetoothAddress = :selectedBluetoothAddress, selectedCellKey = :selectedCellKey WHERE id = :id")
     suspend fun updateMetadata(id: Long, lat: Double, lng: Double, placeName: String, remark: String, selectedWifiBssid: String?, selectedBluetoothAddress: String?, selectedCellKey: String?)
 
+    @Query("UPDATE location_records SET lat = :lat, lng = :lng, placeName = :placeName, remark = :remark, selectedWifiBssid = :selectedWifiBssid, selectedBluetoothAddress = :selectedBluetoothAddress, selectedCellKey = :selectedCellKey WHERE id = :id AND lat = :expectedLat AND lng = :expectedLng AND placeName = :expectedPlaceName AND remark = :expectedRemark")
+    suspend fun updateMetadataIfUnchanged(id: Long, lat: Double, lng: Double, placeName: String, remark: String, selectedWifiBssid: String?, selectedBluetoothAddress: String?, selectedCellKey: String?, expectedLat: Double, expectedLng: Double, expectedPlaceName: String, expectedRemark: String): Int
+
     @Query("UPDATE location_records SET lat = :lat, lng = :lng WHERE id = :id")
     suspend fun updateCoordinates(id: Long, lat: Double, lng: Double)
 }

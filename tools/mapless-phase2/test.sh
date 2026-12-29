@@ -33,11 +33,18 @@ pkg=com/vincenthzr/locationspoofer
     "$root/core-geo/src/main/kotlin/$pkg/utils/CoordinateUtils.kt" \
     "$root/core-geo/src/main/kotlin/$pkg/utils/RoutePath.kt" \
     "$root/core-geo/src/main/kotlin/$pkg/mapless/ManualCoordinateSelection.kt" \
+    "$root/core-geo/src/main/kotlin/$pkg/mapless/CollectedCoordinateEdit.kt" \
+    "$root/core-geo/src/main/kotlin/$pkg/mapless/SearchRequestGate.kt" \
+    "$root/core-data/src/main/java/$pkg/data/model/SavedRouteJson.kt" \
+    "$root/app-ui/src/main/java/$pkg/data/model/RouteSave.kt" \
+    "$root/app-ui/src/main/java/$pkg/data/model/RecordEditSelection.kt" \
+    "$root/app-ui/src/main/java/$pkg/viewmodel/ManageDataMetadataSave.kt" \
     "$root/core-geo/src/main/kotlin/$pkg/mapless/CoordinateSearch.kt" \
     "$root/core-data/src/main/java/$pkg/data/model/SavedLocation.kt" \
     "$root/app-ui/src/main/java/$pkg/viewmodel/MainViewModelSavedLocation.kt" \
     "$root/app-ui/src/main/java/$pkg/viewmodel/MainViewModelCollectionRoutePoint.kt" \
     "$root/app-ui/src/main/java/$pkg/viewmodel/MainViewModelCollectedSelection.kt" \
+    "$root/app-ui/src/main/java/$pkg/viewmodel/MainViewModelFavoriteCoordinate.kt" \
     "$root/app-ui/src/mapless/java/$pkg/viewmodel/MapProviderLocation.kt" \
     "$root/app-ui/src/mapless/java/$pkg/viewmodel/MapProviderRoad.kt" \
     "$root/app-ui/src/main/java/$pkg/data/model/MapSelection.kt" \
@@ -46,8 +53,11 @@ pkg=com/vincenthzr/locationspoofer
     "$root/app-ui/src/main/java/$pkg/ui/components/mapless/ManualCoordinateForMainViewModel.kt" \
     "$root/tools/mapless-phase2/fixtures/"*.kt \
     "$root/tools/mapless-phase2/tests/ManualCoordinateContract.kt" \
-    "$root/tools/mapless-phase2/tests/CollectedSelectionContract.kt"
+    "$root/tools/mapless-phase2/tests/CollectedSelectionContract.kt" \
+    "$root/tools/mapless-phase2/tests/EditingLifecycleContract.kt"
 "$java_bin" -Xmx64m -cp "$out:$cp" com.vincenthzr.locationspoofer.viewmodel.ManualCoordinateContractKt
 "$java_bin" -Xmx64m -cp "$out:$cp" com.vincenthzr.locationspoofer.viewmodel.CollectedSelectionContractKt
+"$java_bin" -Xmx64m -cp "$out:$cp" com.vincenthzr.locationspoofer.viewmodel.EditingLifecycleContractKt
 python3 "$root/tools/mapless-phase2/check-mapless-boundary.py"
 python3 "$root/tools/mapless-phase2/tests/test_ci_guards.py"
+python3 "$root/tools/mapless-phase2/tests/test_record_sql.py"

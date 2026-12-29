@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vincenthzr.locationspoofer.mapless.SearchRequestGate
 import com.vincenthzr.locationspoofer.ui.R
 import com.vincenthzr.locationspoofer.data.model.*
 import com.vincenthzr.locationspoofer.ui.components.AppMapController
@@ -113,6 +114,16 @@ fun RouteTab(
     var searchResults by remember { mutableStateOf<List<AppPoiItem>>(emptyList()) }
     var showSearchResults by remember { mutableStateOf(false) }
     var isSearchActive by remember { mutableStateOf(false) }
+    val searchGate = remember { SearchRequestGate() }
+    val tabActive by rememberUpdatedState(isActive)
+    LaunchedEffect(isActive) {
+        if (!isActive) {
+            searchGate.invalidate()
+            isSearchActive = false
+            showSearchResults = false
+        }
+    }
+    DisposableEffect(Unit) { onDispose { searchGate.invalidate() } }
     var searchBounds by remember { mutableStateOf(Rect.Zero) }
     var searchResultBounds by remember { mutableStateOf(Rect.Zero) }
     val focusManager = LocalFocusManager.current
@@ -132,28 +143,27 @@ fun RouteTab(
     val submitSearch: () -> Unit = {
         focusManager.clearFocus()
         keyboardController?.hide()
-        if (uiState.searchMode == SearchMode.LOCAL) {
-            coroutineScope.launch {
-                val results = viewModel.performLocalSearch()
-                searchResults = results
-                showSearchResults = results.isNotEmpty()
-                if (results.isEmpty()) {
-                    Toast.makeText(context, context.getString(R.string.no_matching_local_data), Toast.LENGTH_SHORT).show()
-                }
+        val query = searchQuery
+        val token = searchGate.start()
+        showSearchResults = false
+        fun accept(results: List<AppPoiItem>) {
+            if (!searchGate.accepts(token) || !tabActive || !isSearchActive || searchQuery != query) return
+            searchResults = results
+            showSearchResults = results.isNotEmpty()
+            if (results.isEmpty()) {
+                Toast.makeText(context, context.getString(if (uiState.searchMode == SearchMode.LOCAL) R.string.no_matching_local_data else R.string.no_search_results), Toast.LENGTH_SHORT).show()
             }
-        } else if (searchQuery.isNotBlank()) {
+        }
+        if (uiState.searchMode == SearchMode.LOCAL) {
+            coroutineScope.launch { accept(viewModel.performLocalSearch()) }
+        } else if (query.isNotBlank()) {
             performPoiSearch(
                 context = context,
                 mapEngine = uiState.mapEngine,
-                keyword = searchQuery,
-                isDomestic = isDomestic
-            ) { r ->
-                searchResults = r
-                showSearchResults = r.isNotEmpty()
-                if (r.isEmpty()) {
-                    Toast.makeText(context, context.getString(R.string.no_search_results), Toast.LENGTH_SHORT).show()
-                }
-            }
+                keyword = query,
+                isDomestic = isDomestic,
+                onResult = ::accept
+            )
         }
     }
 
@@ -165,6 +175,7 @@ fun RouteTab(
     }
 
     BackHandler(enabled = isSearchActive || showSearchResults) {
+        searchGate.invalidate()
         isSearchActive = false
         showSearchResults = false
         focusManager.clearFocus()
@@ -298,6 +309,7 @@ fun RouteTab(
                                         !searchBounds.contains(up.position) &&
                                         !searchResultBounds.contains(up.position)
                                     ) {
+                                        searchGate.invalidate()
                                         showSearchResults = false
                                     }
                                 }
@@ -501,8 +513,8 @@ fun RouteTab(
                                 HomeSearchBar(
                                     query = searchQuery,
                                     searchMode = uiState.searchMode,
-                                    onSearchModeChange = viewModel::setSearchMode,
-                                    onQueryChange = { searchQuery = it },
+                                    onSearchModeChange = { searchGate.invalidate(); showSearchResults = false; viewModel.setSearchMode(it) },
+                                    onQueryChange = { searchGate.invalidate(); showSearchResults = false; searchQuery = it },
                                     onSearch = submitSearch,
                                     onFocus = { isSearchActive = true },
                                     modifier = searchModifier.then(barModifier),
@@ -526,8 +538,8 @@ fun RouteTab(
                         HomeSearchBar(
                             query = searchQuery,
                             searchMode = uiState.searchMode,
-                            onSearchModeChange = viewModel::setSearchMode,
-                            onQueryChange = { searchQuery = it },
+                            onSearchModeChange = { searchGate.invalidate(); showSearchResults = false; viewModel.setSearchMode(it) },
+                            onQueryChange = { searchGate.invalidate(); showSearchResults = false; searchQuery = it },
                             onSearch = submitSearch,
                             onFocus = { isSearchActive = true },
                             modifier = searchModifier
@@ -559,6 +571,7 @@ fun RouteTab(
                                                     if (supportsMapSurface) mapController?.animateCamera(poi.lat, poi.lng, 17f)
                                                     else if (uiState.routePlanStage == RoutePlanStage.SELECTING || uiState.routePlanStage == RoutePlanStage.IDLE) viewModel.addRoutePoint(poi.lat, poi.lng)
                                                     else Toast.makeText(context, R.string.mapless_route_select_first, Toast.LENGTH_SHORT).show()
+                                                    searchGate.invalidate()
                                                     isSearchActive = false
                                                     showSearchResults = false
                                                     focusManager.clearFocus()

@@ -66,7 +66,7 @@ fun SaveRouteDialog(
     }
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (editable) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         MiuixCard(
@@ -196,14 +196,14 @@ fun SaveRouteDialog(
                             .background(
                                 if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
                             )
-                            .noRippleClickable(onClick = onDismiss),
+                            .noRippleClickable { if (editable) onDismiss() },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = stringResource(if (editable) R.string.cancel else R.string.close),
+                            text = stringResource(if (editable) R.string.cancel else R.string.route_saving),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (editable) 0.7f else 0.35f)
                         )
                     }
 

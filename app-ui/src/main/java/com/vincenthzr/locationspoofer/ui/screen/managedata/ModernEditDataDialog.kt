@@ -29,6 +29,8 @@ import com.vincenthzr.locationspoofer.ui.theme.AccentBlue
 import com.vincenthzr.locationspoofer.ui.theme.AccentGreen
 import com.vincenthzr.locationspoofer.ui.theme.AccentOrange
 import com.vincenthzr.locationspoofer.ui.theme.noRippleClickable
+import com.vincenthzr.locationspoofer.ui.components.supportsMapSurface
+import com.vincenthzr.locationspoofer.mapless.CollectedCoordinateEdit
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -41,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardType
 fun ModernEditDataDialog(
     item: CompleteLocation,
     isDark: Boolean,
+    isSaving: Boolean,
     onDismiss: () -> Unit,
     onSave: (lat: Double, lng: Double, placeName: String, remark: String, selectedWifiBssid: String?, selectedBluetoothAddress: String?, selectedCellKey: String?) -> Unit,
     onSaveWifi: (bssid: String, ssid: String, frequency: Int, level: Int, capabilities: String, vendor: String, isConnected: Boolean, isDesignated: Boolean) -> Unit,
@@ -50,12 +53,12 @@ fun ModernEditDataDialog(
     onSaveBluetooth: (address: String, name: String, scanRecordHex: String, rssi: Int, isDesignated: Boolean) -> Unit,
     onDeleteBluetooth: (address: String) -> Unit
 ) {
-    var latText by remember(item.location.id) {
-        mutableStateOf(String.format(Locale.US, "%.6f", item.location.lat))
+    val coordinateEdit = remember(item.location.id) {
+        CollectedCoordinateEdit(item.location.lat, item.location.lng, wgs84 = !supportsMapSurface)
     }
-    var lngText by remember(item.location.id) {
-        mutableStateOf(String.format(Locale.US, "%.6f", item.location.lng))
-    }
+    var latText by remember(item.location.id) { mutableStateOf(coordinateEdit.initialLatitude) }
+    var lngText by remember(item.location.id) { mutableStateOf(coordinateEdit.initialLongitude) }
+    var coordinateError by remember(item.location.id) { mutableStateOf(false) }
     var placeName by remember(item.location.id) { mutableStateOf(item.location.placeName) }
     var remark by remember(item.location.id) { mutableStateOf(item.location.remark) }
     var selectedWifiBssid by remember(item.location.id, item.location.selectedWifiBssid) {
@@ -181,6 +184,13 @@ fun ModernEditDataDialog(
             }
         }
         list
+    }
+
+    if (isSaving) {
+        AlertDialog(onDismissRequest = {}, confirmButton = {},
+            title = { Text(stringResource(R.string.record_saving)) },
+            text = { CircularProgressIndicator() })
+        return
     }
 
     Dialog(
@@ -325,7 +335,7 @@ fun ModernEditDataDialog(
                                 ) {
                                     Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
                                         Text(
-                                            text = stringResource(R.string.latitude),
+                                            text = stringResource(if (supportsMapSurface) R.string.latitude else R.string.mapless_latitude_label),
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
@@ -356,7 +366,7 @@ fun ModernEditDataDialog(
                                 ) {
                                     Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
                                         Text(
-                                            text = stringResource(R.string.longitude),
+                                            text = stringResource(if (supportsMapSurface) R.string.longitude else R.string.mapless_longitude_label),
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
@@ -638,6 +648,10 @@ fun ModernEditDataDialog(
 
                 Spacer(Modifier.height(14.dp))
 
+                if (coordinateError) {
+                    Text(stringResource(if (supportsMapSurface) R.string.map_pick_invalid else R.string.mapless_coordinates_invalid), color = MaterialTheme.colorScheme.error)
+                }
+                Text(stringResource(R.string.record_child_edits_immediate), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 // 底部操作按钮
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -667,9 +681,9 @@ fun ModernEditDataDialog(
 
                     Button(
                         onClick = {
-                            val parsedLat = latText.toDoubleOrNull() ?: item.location.lat
-                            val parsedLng = lngText.toDoubleOrNull() ?: item.location.lng
-                            onSave(parsedLat, parsedLng, placeName, remark, selectedWifiBssid, selectedBluetoothAddress, selectedCellKey)
+                            val coordinates = coordinateEdit.parse(latText, lngText)
+                            if (coordinates == null) coordinateError = true
+                            else onSave(coordinates.lat, coordinates.lng, placeName, remark, selectedWifiBssid, selectedBluetoothAddress, selectedCellKey)
                         },
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
