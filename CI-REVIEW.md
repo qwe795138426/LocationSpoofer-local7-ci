@@ -1,3 +1,7 @@
+# OkHttp 4.12.1 derivative: source-only Global CI
+
+This derivative changes the version catalog to OkHttp 4.12.1, runs only on `ci/okhttp-4.12.1`, and checks the resolved runtime version and Maven Central JAR hash. It does not assemble or sign an APK. The r3 review below is preserved as historical context; its branch, root-history, verification and approval statements describe that earlier snapshot, not this derivative.
+
 # r3: source-only Global CI candidate
 
 This is an unbuilt review snapshot, not an approved release. Historical source: HuangZhuoRui/LocationSpoofer, obtained through public TaoCultivator/LocationSpoofer at baseline 44e1ce221e47499b973fb1a1400fe8e45c9403a8. Local maintenance changes are described in the included project sources and documentation. Original LICENSE is preserved, including its copyright and GPL-3.0-or-later statement; GPL-3.0.txt supplies the full GPLv3 text. This is independent maintenance and is not endorsed by the historical author. Further source, notice, copyright attribution, license and corresponding-source review remains necessary before publishing.
