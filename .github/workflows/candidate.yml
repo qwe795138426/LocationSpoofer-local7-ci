@@ -69,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           unset GOOGLE_MAPS_API_KEY KEYSTORE_FILE_PATH KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
-          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app:assembleGlobalRelease
+          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app:minifyGlobalReleaseWithR8
       - name: Upload source and test summary only
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
