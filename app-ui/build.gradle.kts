@@ -31,9 +31,16 @@ android {
         }
     }
 
-    // 与 app/build.gradle.kts 中的 scheme 维度保持一致
-    flavorDimensions += "scheme"
+    // The existing host selects maps; a separate host selects mapless.
+    flavorDimensions += listOf("scheme", "mapSurface")
     productFlavors {
+        create("maps") {
+            dimension = "mapSurface"
+            matchingFallbacks += "mapless" // mapless-entry supplies the shared coordinate form
+        }
+        create("mapless") {
+            dimension = "mapSurface"
+        }
         create("scoped") {
             dimension = "scheme"
             buildConfigField("boolean", "GLOBAL_SCHEME", "false")
@@ -95,15 +102,15 @@ dependencies {
     implementation(project(":core-geo"))
 
     implementation(libs.koin.androidx.compose)
-    implementation(libs.amap.map)
-    implementation(libs.amap.search)
-    implementation(libs.baidu.map)
-    implementation(libs.baidu.location)
-    implementation(libs.baidu.search)
-    implementation(libs.google.maps)
-    implementation(libs.google.places)
+    add("mapsImplementation", libs.amap.map)
+    add("mapsImplementation", libs.amap.search)
+    add("mapsImplementation", libs.baidu.map)
+    add("mapsImplementation", libs.baidu.location)
+    add("mapsImplementation", libs.baidu.search)
+    add("mapsImplementation", libs.google.maps)
+    add("mapsImplementation", libs.google.places)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.play.services.location)
+    add("mapsImplementation", libs.play.services.location)
     implementation(libs.okhttp)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

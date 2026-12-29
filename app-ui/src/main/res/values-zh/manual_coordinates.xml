@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="manual_wgs84_entry">输入 WGS-84 坐标</string>
+    <string name="mapless_map_unavailable">地图不可用。请输入 WGS-84 坐标或选择已保存的位置。</string>
+    <string name="mapless_search_hint">WGS-84 纬度, 经度</string>
+    <string name="mapless_route_select_first">请先开始路线选点，再添加坐标。</string>
+    <string name="mapless_current_location_selected">已选择当前位置。</string>
+    <string name="mapless_location_stop_first">请先停止当前模拟，再选择当前位置。</string>
+    <string name="mapless_road_unavailable">道路匹配需要地图服务，请关闭后使用直线路段。</string>
 </resources>

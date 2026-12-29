@@ -66,6 +66,7 @@ import com.vincenthzr.locationspoofer.ui.R
 import com.vincenthzr.locationspoofer.data.model.AppState
 import com.vincenthzr.locationspoofer.data.model.SearchMode
 import com.vincenthzr.locationspoofer.ui.components.AppMapController
+import com.vincenthzr.locationspoofer.ui.components.supportsMapSurface
 import com.vincenthzr.locationspoofer.ui.components.LocalEnvironmentDataDialog
 import com.vincenthzr.locationspoofer.ui.components.mapless.ManualCoordinateForMainViewModel
 import com.vincenthzr.locationspoofer.ui.screen.*
@@ -132,14 +133,19 @@ fun LocationTab(
     var searchResultBounds by remember { mutableStateOf(Rect.Zero) }
     var showLocalDataDialog by remember { mutableStateOf(false) }
     var showManualWgs84Dialog by remember { mutableStateOf(false) }
+    var locationRequestId by remember { mutableIntStateOf(0) }
     LaunchedEffect(isActive) {
-        if (!isActive) showManualWgs84Dialog = false
+        if (!isActive) {
+            showManualWgs84Dialog = false
+            locationRequestId++
+        }
     }
 
     // Never restore an unlocked camera after switching tabs, maps, or sessions.
     val editable = isActive && !isSearching && uiState.canPickMapPoint
     var dragEdit by remember(mapController, editable, uiState.isSpoofingActive) { mutableStateOf(false) }
     val currentMap by rememberUpdatedState(if (isActive) mapController else null)
+    val tabIsActive by rememberUpdatedState(isActive)
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(mapController, editable, dragEdit, owner) {
         val controller = mapController
@@ -167,6 +173,7 @@ fun LocationTab(
 
     fun choose(lat: Double?, lng: Double?, saved: SavedLocation? = null, pin: Long? = null, label: String? = null): Boolean {
         dragEdit = false
+        locationRequestId++
         if (isActive && lat != null && lng != null && viewModel.confirmMapPoint(lat, lng, pin, label, saved)) return true
         Toast.makeText(context, if (validMapPoint(lat, lng)) R.string.map_pick_busy else R.string.map_pick_invalid, Toast.LENGTH_SHORT).show()
         return false
@@ -377,6 +384,14 @@ fun LocationTab(
                         }
                     }
                 }
+                if (editable && !searchActive && !supportsMapSurface) {
+                    uiState.availableMapUndo?.let { undo ->
+                        FilledTonalButton(
+                            onClick = { locationRequestId++; viewModel.undoMapPoint(undo) },
+                            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp)
+                        ) { Text(stringResource(R.string.undo)) }
+                    }
+                }
                 // 悬浮功能按钮（主动避让底部面板，在面板高度变化时平滑跟随）
                 Column(
                     modifier = Modifier
@@ -388,16 +403,34 @@ fun LocationTab(
                     MapControlButton(
                         icon = Icons.Rounded.MyLocation,
                         onClick = {
-                            dragEdit = false
-                            viewModel.fetchCurrentLocation(context) { lat, lng ->
-                                if (currentMap === mapController && validMapPoint(lat, lng)) {
-                                    dragEdit = false
-                                    mapController?.animateCamera(lat, lng, 16f)
+                            if (!supportsMapSurface && viewModel.uiState.value.isSpoofingActive) {
+                                Toast.makeText(context, R.string.mapless_location_stop_first, Toast.LENGTH_SHORT).show()
+                            } else {
+                                dragEdit = false
+                                val beforeLocation = viewModel.uiState.value
+                                val requestId = ++locationRequestId
+                                var delivered = false
+                                viewModel.fetchCurrentLocation(context) { lat, lng ->
+                                    if (supportsMapSurface) {
+                                        if (currentMap === mapController && validMapPoint(lat, lng)) {
+                                            dragEdit = false
+                                            mapController?.animateCamera(lat, lng, 16f)
+                                        }
+                                    } else if (!delivered && requestId == locationRequestId && tabIsActive && validMapPoint(lat, lng)) {
+                                        val current = viewModel.uiState.value
+                                        if (current.latitudeInput == beforeLocation.latitudeInput &&
+                                            current.longitudeInput == beforeLocation.longitudeInput &&
+                                            current.isSpoofingActive == beforeLocation.isSpoofingActive &&
+                                            !current.isSpoofingActive && choose(lat, lng)) {
+                                            delivered = true
+                                            Toast.makeText(context, R.string.mapless_current_location_selected, Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
                                 }
                             }
                         }
                     )
-                    MapControlButton(
+                    if (supportsMapSurface) MapControlButton(
                         icon = Icons.Rounded.Layers,
                         onClick = {
                             dragEdit = false

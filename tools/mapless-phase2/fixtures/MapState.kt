@@ -25,5 +25,6 @@ data class AppState(
     val canMockCell: Boolean = true,
     val canMockBluetooth: Boolean = true,
     val wifiApCount: Int = 3,
+    val savedLocations: List<SavedLocation> = emptyList(),
     val wifiLoadStatus: WifiLoadStatus = WifiLoadStatus.DONE,
 )

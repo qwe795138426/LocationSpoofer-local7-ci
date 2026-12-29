@@ -2,13 +2,18 @@ package com.vincenthzr.locationspoofer.viewmodel
 
 import com.vincenthzr.locationspoofer.data.model.FixedAction
 import com.vincenthzr.locationspoofer.data.model.WifiLoadStatus
+import com.vincenthzr.locationspoofer.data.model.RoadPlanFailure
+import com.vincenthzr.locationspoofer.data.model.RoutePoint
 import com.vincenthzr.locationspoofer.data.model.availableMapUndo
 import com.vincenthzr.locationspoofer.data.model.undoMapPick
 import com.vincenthzr.locationspoofer.mapless.ManualCoordinateSelection
+import com.vincenthzr.locationspoofer.mapless.CoordinateSearch
 import com.vincenthzr.locationspoofer.maplessui.ManualCoordinateViewModel
 import com.vincenthzr.locationspoofer.maplessui.capturedSelection
 import com.vincenthzr.locationspoofer.ui.components.mapless.ManualCoordinateForMainViewModel
 import com.vincenthzr.locationspoofer.utils.CoordinateUtils
+import android.content.Context
+import kotlinx.coroutines.runBlocking
 
 fun main() {
     check(ManualCoordinateSelection.parse("NaN", "0") == null)
@@ -18,6 +23,20 @@ fun main() {
     val inside = requireNotNull(ManualCoordinateSelection.parse("30", "100"))
     val once = CoordinateUtils.wgs84ToGcj02(30.0, 100.0)
     check(inside.gcjLatitude == once.lat && inside.gcjLongitude == once.lng)
+    check(convertNativeToUi(Context(), 30.0, 100.0) == (once.lat to once.lng))
+    val nativeHost = MainViewModel()
+    var nativeResult: Pair<Double, Double>? = null
+    nativeHost.fetchCurrentLocation(Context()) { lat, lng -> nativeResult = lat to lng }
+    check(nativeHost.nativeCallbackRequests == 1 && nativeResult == (10.0 to 20.0))
+    check(runBlocking { nativeHost.fetchRealLocationSilent(Context()) } == (10.0 to 20.0))
+    check(nativeHost.nativeSilentRequests == 1)
+    check(runBlocking { nativeHost.fetchRoadPoints(listOf(RoutePoint(1.0, 2.0), RoutePoint(3.0, 4.0))) } == null)
+    check(classifyRoadFailure(IllegalStateException()) == RoadPlanFailure.REQUEST)
+    val query = requireNotNull(CoordinateSearch.parse(" 30 , 100 "))
+    check(query.gcjLatitude == once.lat && query.gcjLongitude == once.lng)
+    for (invalid in listOf("", "30", "30,100,1", "NaN,0", "91,0", ",0", "0,181")) {
+        check(CoordinateSearch.parse(invalid) == null)
+    }
 
     val main = MainViewModel()
     val form = ManualCoordinateViewModel()
@@ -73,5 +92,29 @@ fun main() {
     host._uiState.value = blocked
     selected = null
     check(!requireNotNull(capturedSelection)(outside) && selected == null && host._uiState.value === blocked)
-    println("PASS: WGS conversion, guarded host bridge, actual selection reducer, undo and live-selection delegation")
+
+    // Exercise the real save and restore functions against an in-memory repository.
+    val saveHost = MainViewModel()
+    saveHost._uiState.value = saveHost._uiState.value.copy(
+        latitudeInput = once.lat.toString(), longitudeInput = once.lng.toString(),
+        collectedWifiJson = "{\"nearbyWifi\":[{},{}],\"isConnected\":true,\"connectedWifi\":{}}",
+        collectedCellJson = "[\"synthetic-cell\"]", collectedBluetoothJson = "[\"synthetic-bt\"]"
+    )
+    check(!saveHost.saveCurrentLocation("stale", "1" to "2"))
+    check(saveHost.settingsRepository.getSavedLocations().isEmpty())
+    val selectedCoordinates = saveHost._uiState.value.let { it.latitudeInput to it.longitudeInput }
+    check(saveHost.saveCurrentLocation("synthetic", selectedCoordinates))
+    val saved = saveHost.settingsRepository.getSavedLocations().single()
+    check(saved.lat == once.lat && saved.lng == once.lng && saved.name == "synthetic")
+    saveHost._uiState.value = saveHost._uiState.value.copy(latitudeInput = "0", longitudeInput = "0", collectedWifiJson = "[]", collectedCellJson = "[]", collectedBluetoothJson = "[]")
+    saveHost.loadSavedLocation(saved)
+    val restoredSaved = saveHost._uiState.value
+    check(restoredSaved.latitudeInput == once.lat.toString() && restoredSaved.longitudeInput == once.lng.toString())
+    check(restoredSaved.collectedWifiJson == saved.wifiJson && restoredSaved.collectedCellJson == saved.cellJson && restoredSaved.collectedBluetoothJson == saved.bluetoothJson)
+    check(restoredSaved.wifiApCount == 3 && restoredSaved.wifiLoadStatus == WifiLoadStatus.DONE)
+    check(saveHost.parseWifiCount("[{},{},{}]") == 3 && saveHost.parseWifiCount("bad") == 0)
+    saveHost._uiState.value = restoredSaved.copy(latitudeInput = "NaN")
+    check(!saveHost.saveCurrentLocation("invalid", "NaN" to restoredSaved.longitudeInput))
+    check(saveHost.settingsRepository.getSavedLocations().size == 1)
+    println("PASS: coordinate search, actual save/restore methods with fake repository, guarded selection and undo")
 }

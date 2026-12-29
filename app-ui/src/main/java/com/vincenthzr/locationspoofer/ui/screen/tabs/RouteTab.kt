@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.vincenthzr.locationspoofer.ui.R
 import com.vincenthzr.locationspoofer.data.model.*
 import com.vincenthzr.locationspoofer.ui.components.AppMapController
+import com.vincenthzr.locationspoofer.ui.components.supportsMapSurface
 import com.vincenthzr.locationspoofer.ui.components.RouteLayer
 import com.vincenthzr.locationspoofer.ui.components.RoutePreview
 import kotlinx.coroutines.Dispatchers
@@ -305,7 +306,7 @@ fun RouteTab(
                 }
 
                 // 中心瞄准十字准心（选点阶段显示，搜索激活时隐藏）
-                if ((stage == RoutePlanStage.SELECTING || stage == RoutePlanStage.IDLE) && !searchActive) {
+                if (supportsMapSurface && (stage == RoutePlanStage.SELECTING || stage == RoutePlanStage.IDLE) && !searchActive) {
                     Icon(
                         Icons.Rounded.AddLocationAlt,
                         contentDescription = null,
@@ -419,7 +420,7 @@ fun RouteTab(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        RouteControlButton(
+                        if (supportsMapSurface) RouteControlButton(
                             icon = Icons.Rounded.Layers,
                             onClick = { showMapTypeDialog = true }
                         )
@@ -428,12 +429,12 @@ fun RouteTab(
                             description = stringResource(R.string.route_library),
                             onClick = { showSavedRoutesDialog = true }
                         )
-                        if (routePoints.size >= 2) RouteControlButton(
+                        if (supportsMapSurface && routePoints.size >= 2) RouteControlButton(
                             icon = Icons.Rounded.ZoomOutMap,
                             description = stringResource(R.string.fit_route),
                             onClick = { focusRequest++ }
                         )
-                        RouteControlButton(
+                        if (supportsMapSurface) RouteControlButton(
                             icon = Icons.Rounded.MyLocation,
                             onClick = {
                                 viewModel.fetchCurrentLocation(context) { lat, lng ->
@@ -458,12 +459,17 @@ fun RouteTab(
                     summary = if (searchActive) null else summary,
                     onEditWait = { editingWait = true },
                     onConfirmPoint = {
-                        val tLat = mapController?.cameraTargetLat
-                        val tLng = mapController?.cameraTargetLng
-                        if (tLat != null && tLng != null && tLat in -90.0..90.0 && tLng in -180.0..180.0) {
-                            viewModel.addRoutePoint(tLat, tLng)
+                        if (!supportsMapSurface) {
+                            viewModel.setSearchMode(SearchMode.NETWORK)
+                            isSearchActive = true
                         } else {
-                            Toast.makeText(context, R.string.map_pick_invalid, Toast.LENGTH_SHORT).show()
+                            val tLat = mapController?.cameraTargetLat
+                            val tLng = mapController?.cameraTargetLng
+                            if (tLat != null && tLng != null && tLat in -90.0..90.0 && tLng in -180.0..180.0) {
+                                viewModel.addRoutePoint(tLat, tLng)
+                            } else {
+                                Toast.makeText(context, R.string.map_pick_invalid, Toast.LENGTH_SHORT).show()
+                            }
                         }
                     },
                     onFinishSelecting = {
@@ -550,7 +556,9 @@ fun RouteTab(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .noRippleClickable {
-                                                    mapController?.animateCamera(poi.lat, poi.lng, 17f)
+                                                    if (supportsMapSurface) mapController?.animateCamera(poi.lat, poi.lng, 17f)
+                                                    else if (uiState.routePlanStage == RoutePlanStage.SELECTING || uiState.routePlanStage == RoutePlanStage.IDLE) viewModel.addRoutePoint(poi.lat, poi.lng)
+                                                    else Toast.makeText(context, R.string.mapless_route_select_first, Toast.LENGTH_SHORT).show()
                                                     isSearchActive = false
                                                     showSearchResults = false
                                                     focusManager.clearFocus()

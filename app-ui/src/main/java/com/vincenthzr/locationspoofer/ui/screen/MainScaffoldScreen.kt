@@ -28,6 +28,7 @@ import com.vincenthzr.locationspoofer.ui.R
 import com.vincenthzr.locationspoofer.data.model.AppState
 import com.vincenthzr.locationspoofer.ui.components.AppMapController
 import com.vincenthzr.locationspoofer.ui.components.AppMapView
+import com.vincenthzr.locationspoofer.ui.components.supportsMapSurface
 import com.vincenthzr.locationspoofer.ui.liquid.AndroidFloatingBottomBar
 import com.vincenthzr.locationspoofer.ui.liquid.FloatingBottomBarItem
 import com.vincenthzr.locationspoofer.ui.theme.AccentBlue
@@ -181,7 +182,7 @@ fun MainScaffoldScreen(
 
                     // 定位选点十字准心（仅在定位 Tab 显示）
                     AnimatedVisibility(
-                        visible = selectedTab == 0,
+                        visible = supportsMapSurface && selectedTab == 0,
                         modifier = Modifier.align(Alignment.Center)
                     ) {
                         Icon(

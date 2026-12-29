@@ -18,6 +18,8 @@ compiler+=:$(jar org.jetbrains/annotations 13.0)
 cp=$(jar org.jetbrains.kotlin/kotlin-stdlib "$k")
 cp+=:$(jar org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm 1.10.2)
 cp+=:$(jar org.jetbrains/annotations 13.0)
+cp+=:$(jar org.jetbrains.kotlinx/kotlinx-serialization-core-jvm 1.6.3)
+cp+=:$(jar org.json/json 20231013)
 out=$(mktemp -d)
 trap 'rm -rf -- "$out"' EXIT
 pkg=com/vincenthzr/locationspoofer
@@ -30,6 +32,11 @@ pkg=com/vincenthzr/locationspoofer
     -classpath "$out:$cp" -d "$out" \
     "$root/core-geo/src/main/kotlin/$pkg/utils/CoordinateUtils.kt" \
     "$root/core-geo/src/main/kotlin/$pkg/mapless/ManualCoordinateSelection.kt" \
+    "$root/core-geo/src/main/kotlin/$pkg/mapless/CoordinateSearch.kt" \
+    "$root/core-data/src/main/java/$pkg/data/model/SavedLocation.kt" \
+    "$root/app-ui/src/main/java/$pkg/viewmodel/MainViewModelSavedLocation.kt" \
+    "$root/app-ui/src/mapless/java/$pkg/viewmodel/MapProviderLocation.kt" \
+    "$root/app-ui/src/mapless/java/$pkg/viewmodel/MapProviderRoad.kt" \
     "$root/app-ui/src/main/java/$pkg/data/model/MapSelection.kt" \
     "$root/mapless-entry/src/main/java/$pkg/maplessui/ManualCoordinateViewModel.kt" \
     "$root/app-ui/src/main/java/$pkg/viewmodel/MainViewModelManualCoordinate.kt" \
@@ -37,3 +44,4 @@ pkg=com/vincenthzr/locationspoofer
     "$root/tools/mapless-phase2/fixtures/"*.kt \
     "$root/tools/mapless-phase2/tests/ManualCoordinateContract.kt"
 "$java_bin" -Xmx64m -cp "$out:$cp" com.vincenthzr.locationspoofer.viewmodel.ManualCoordinateContractKt
+python3 "$root/tools/mapless-phase2/check-mapless-boundary.py"

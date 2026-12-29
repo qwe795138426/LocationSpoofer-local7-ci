@@ -1,32 +1,33 @@
-# Mapless Phase2 review candidate
+# Mapless Phase2: actual-host candidate
 
-This is an isolated branch based on the reviewed r2 snapshot. It is not a release, not an Android build result, and not a replacement for Global. No real device, coordinates, accounts or signing material are needed for the included contract tests.
+This independent GPL-3.0-or-later candidate is based on the historical GPL source, not later closed source. It is not a release or a tested APK. The public 191-test Global CI head and the separate OkHttp 4.12.1 security candidate are not changed by this work.
 
-## Implemented boundary
+## Host and provider boundary
 
-- `core-geo` contains the Phase1 WGS-84 decimal validator and `ManualCoordinateSelection`, which explicitly converts once using the historical GPL project's `CoordinateUtils.wgs84ToGcj02`. Invalid or out-of-range results are not emitted. No map SDK or I/O is involved.
-- `mapless-entry` is a separate Android library with a `mapless` product flavor. It contains an actual Compose coordinate form and `ManualCoordinateViewModel`. It emits a selection only after explicit confirmation, reports invalid or busy state, and does not start a session. It has no declared AMap, Baidu, Google Maps, Places or Play Services Location dependency.
-- The original `app-ui` location tab now exposes a separate WGS-84 entry alongside the existing custom-coordinate dialog. After explicit confirmation, `ManualCoordinateForMainViewModel` passes the converted GCJ-02 coordinate to `MainViewModel.acceptManualWgs84`, which delegates to the original `confirmMapPoint` path. That path guards selection, clears stale environment data, records undo for an idle session and handles the existing active-session update path. The camera is moved only after acceptance and may be absent; the old custom-coordinate dialog and fixed-start/stop path remain in place. The entry is dismissed when the location tab becomes inactive.
-- `mapless-shell` is a separate preview application with a `mapless` flavor, a different application ID, no declared permissions and only the entry library and `core-geo` as project dependencies. It validates and selects coordinates but explicitly has no connection to location service. It is not the main app and does not simulate location. It is present to make the form independently buildable for later review, not as an installable deliverable.
+`:app-mapless` is a separate Android application module using the original app's `MainActivity`, `LocationApp`, resources, services, `core-data`, `core-geo`, `app-ui` and Xposed integration. The application ID, direct manifest permissions and original application/activity attributes are retained. It has its own manifest without the map providers' metadata and AMap service. Its Gradle configuration does not read a map API key or keystore. The original `:app` chooses `app-ui`'s `maps` surface; `:app-mapless` chooses `mapless`. The original map adapters and POI implementation are moved byte-for-byte to the maps source set. Provider calls in app initialization, current-location acquisition and road matching are likewise separated, with the original SDK logic retained in the maps source set.
 
-## Explicit blockers
+The Xposed module retains strings naming vendor classes: these are used for reflection against apps in the selected scope and do not themselves package those SDKs. Actual contents of an APK, transitive license obligations and the merged manifest remain to be verified.
 
-The original `app-ui` still depends on all original proprietary map SDKs. Its `MainViewModelLocation`, `MainViewModelRoute`, search UI, app initialization and map adapters directly refer to them. Consequently the newly mounted coordinate entry works within the original host source, but a complete original-app mapless flavor without those dependencies does **not** exist yet. Making it real requires flavor-specific source sets, a provider-neutral ViewModel boundary, mapless app initialization and manifest, search/route alternatives, service lifecycle and error-state regression tests. The mounted entry is not evidence that a complete mapless app can start/stop.
+The mapless view intentionally supplies no fake map controller. Its coordinate search accepts `latitude, longitude` in WGS-84, validates it, converts it once to the existing internal GCJ-02 convention and uses the original guarded selection path. Manual WGS-84 entry, local collected data and saved-location controls remain available. Undo is available after selection. Existing save/restore functions retain Wi-Fi, cell and Bluetooth snapshots. Route coordinate search adds waypoints directly, and the add-point control opens coordinate search. There is no provider-backed place search or map rendering. Existing road matching can be turned off for straight segments; the mapless provider returns no road result and the existing failure dialog offers fallback. The UI explains that the provider is unavailable.
 
-No Gradle/Android/Compose build, dependency resolution, APK analysis, device or instrumentation test was run for this candidate. The lightweight JVM contract compiles the actual validator, conversion, form ViewModel, Compose bridge and map-selection reducer against fake AndroidX state and a fake original MainViewModel. The test covers both inactive and active-selection delegation, busy states, environment clearing, undo, and preservation of route selection. The fake owner approximates the production `confirmMapPoint` entry; it does not verify real service updates, Compose rendering, the full LocationTab, or Android lifecycle.
+For current location, mapless delegates to the existing permission-aware Android `LocationManager` path and converts WGS-84 using the historical `CoordinateUtils`. An explicit location-button request can select the result only while the tab is active, no newer request or selection supersedes it, coordinates have not changed, and simulation is inactive. During an active simulation the user is prompted to stop first. No device or real location was accessed during development.
 
-Proposed cloud checks only after Root review and authorization (do not upload an APK or binary):
+## Evidence and limits
 
-```text
-:core-geo:test
-:mapless-entry:compileMaplessDebugKotlin
-:mapless-shell:compileMaplessDebugKotlin
-:mapless-shell:dependencies --configuration maplessDebugRuntimeClasspath
-:app-ui:compileGlobalDebugKotlin
+Run the light, synthetic JVM and source checks from this directory:
+
+```sh
+JAVA_BIN="$HOME/.local/share/pixez-build/jdk/bin/java" \
+JAVAC_BIN="$HOME/.local/share/pixez-build/jdk/bin/javac" \
+bash tools/mapless-phase2/test.sh
 ```
 
-Review the actual resolved transitive dependency graph and merged manifests before calling the shell SDK-free. Cloud compile, permissions, plugin variant matching, API versions and artifact policy remain unverified. The inherited source-only workflow is restricted to the separate CI branch; no workflow is added to this branch.
+The validator's 17 synthetic cases passed. The suite executes the actual coordinate conversion/search, mapless location-provider delegation, road-provider fallback, map-pick reducer, manual-entry bridge, and production save/restore methods; Android state, the ViewModel owner, native location calls, and the saved-location repository are fakes. Tests cover invalid and busy selections, undo, Wi-Fi/cell/Bluetooth snapshot restoration, stale save rejection, and native provider delegation. They do not establish disk persistence, Android lifecycle behavior, actual UI rendering or service updates.
 
-## Provenance and licensing
+Source tests compare the 24 direct permissions and application/activity attributes of the two hand-authored manifests, check selected source imports, and validate both English and Chinese text resources. These are not tests of the final merged manifest or APK.
 
-The validator, form, preview shell and bridge were independently authored for this phase, with no copied later closed source and no third-party map tiles or assets. They are provided under the existing GPL-3.0-or-later terms; `LICENSE` preserves the inherited notice and `GPL-3.0.txt` supplies the license text. `CoordinateUtils` is reused unmodified from the historical GPL snapshot, not a later closed implementation. The mapless resources added here are text written for this candidate; the shell uses the Android system theme and no copied icon. Attribution and rights of all inherited files, AndroidX, Kotlin, Android SDK and transitive dependencies, full notices, and corresponding source remain subject to review. No conclusion of lawful distribution of an APK follows from these source-level checks.
+Offline Gradle reports in the parent review directory show `:app` selecting `globalMapsDebug` and `:app-mapless` selecting `globalMaplessDebug`. Global and scoped mapless Release runtime dependency reports resolve without `FAILED` and contain none of the declared AMap, Baidu, Google Maps, Places or Play Services Location coordinates. The reports used a temporary init script overriding only `:core-geo`'s toolchain to the locally available JDK 21 while keeping its Java target at 17: the exact configured JDK 17 was unavailable. An unmodified-JDK run did not fully resolve `:core-geo`, despite Gradle printing `BUILD SUCCESSFUL`. These are dependency metadata reports, not binary or license audits.
+
+No Android/Compose compilation, R8, real 191-test run, merged-manifest generation, device/instrumentation test, installation, signing, or new remote CI was performed for this candidate. The new surface dimension changes `:app-ui` variant task names, so the inherited CI workflow is not an acceptance result for these changes. Before integration, a separately authorized cloud workflow should test both `globalMaps` and `globalMapless` app-ui variants and the existing core tests, compile the actual mapless host, resolve and enforce both global/scoped Release dependency graphs without toolchain overrides, inspect merged manifests, and run R8. Capture only the approved text evidence, no APK or SDK uploads.
+
+The mapless host currently uses the same application ID as the original to preserve the possibility of reusing existing data, but that alone does not establish upgrade or data compatibility: Android signing identity, version and migration behavior must be verified separately. Do not install it over an existing app on the basis of this source candidate. Complete third-party notices, inherited resource provenance and distribution-license review before publishing any APK.

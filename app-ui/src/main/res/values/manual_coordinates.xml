@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="manual_wgs84_entry">Enter WGS-84 coordinates</string>
+    <string name="mapless_map_unavailable">Map unavailable. Enter WGS-84 coordinates or select a saved location.</string>
+    <string name="mapless_search_hint">WGS-84 latitude, longitude</string>
+    <string name="mapless_route_select_first">Start selecting route points before adding a coordinate.</string>
+    <string name="mapless_current_location_selected">Current location selected.</string>
+    <string name="mapless_location_stop_first">Stop the current simulation before selecting your current location.</string>
+    <string name="mapless_road_unavailable">Road matching requires a map provider. Turn it off to use straight segments.</string>
 </resources>

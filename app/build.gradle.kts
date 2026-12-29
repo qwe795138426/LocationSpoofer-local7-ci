@@ -30,7 +30,10 @@ android {
     val googleMapsApiKey =
         System.getenv("GOOGLE_MAPS_API_KEY") ?: getLocalConfig("GOOGLE_MAPS_API_KEY") ?: ""
 
+    sourceSets.getByName("main").java.srcDir("src/maps/java")
+
     defaultConfig {
+        missingDimensionStrategy("mapSurface", "maps")
         applicationId = "com.vincenthzr.locationspoofer"
         testInstrumentationRunner = "com.vincenthzr.locationspoofer.SystemFilesInstrumentation"
         minSdk = 26

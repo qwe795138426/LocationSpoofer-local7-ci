@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.vincenthzr.locationspoofer.ui.components.supportsMapSurface
 import com.vincenthzr.locationspoofer.ui.R
 import com.vincenthzr.locationspoofer.data.model.AppState
 import com.vincenthzr.locationspoofer.data.model.RouteRunMode
@@ -535,7 +536,7 @@ fun RouteConfigDialog(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    stringResource(R.string.real_road_matching_desc),
+                                    stringResource(if (supportsMapSurface) R.string.real_road_matching_desc else R.string.mapless_road_unavailable),
                                     fontSize = 11.5.sp,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                                 )
@@ -543,6 +544,7 @@ fun RouteConfigDialog(
                             Switch(
                                 checked = uiState.useRealRoute,
                                 onCheckedChange = onUseRealRouteChange,
+                                enabled = supportsMapSurface || uiState.useRealRoute,
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
                                     checkedTrackColor = AccentBlue

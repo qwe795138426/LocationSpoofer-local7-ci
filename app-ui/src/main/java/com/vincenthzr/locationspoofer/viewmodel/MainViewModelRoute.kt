@@ -306,9 +306,7 @@ private fun MainViewModel.fetchRealRouteAndStart(state: AppState) {
             throw e
         } catch (e: Exception) {
             // 不展示 SDK 返回的原始请求、坐标或凭据。
-            val failure = if (e is com.amap.api.services.core.AMapException &&
-                e.errorCode in setOf(10003, 10012, 10013, 1800, 18000)
-            ) RoadPlanFailure.QUOTA else RoadPlanFailure.REQUEST
+            val failure = classifyRoadFailure(e)
             finishRoadPlan(plan, null, failure)
             return@launch
         }
@@ -330,60 +328,6 @@ private fun MainViewModel.finishRoadPlan(plan: RoadPlan, points: List<RoutePoint
     if (points != null && !state.roadStartDeferred && state.acceptsRoadPlan(plan) && !state.isContinuousScanning && !state.isStoppingCollection) {
         startSimulationWithPoints(points, state)
     }
-}
-
-private suspend fun MainViewModel.fetchRoadPoints(points: List<RoutePoint>): List<RoutePoint>? {
-    com.amap.api.services.core.ServiceSettings.updatePrivacyShow(context, true, true)
-    com.amap.api.services.core.ServiceSettings.updatePrivacyAgree(context, true)
-
-    val routeSearch = com.amap.api.services.route.RouteSearch(context)
-    val allRealPoints = mutableListOf<RoutePoint>()
-
-    for (i in 0 until points.size - 1) {
-        currentCoroutineContext().ensureActive()
-        // 从起点到终点，中间点作为途经点
-        val start = com.amap.api.services.core.LatLonPoint(points[i].lat, points[i].lng)
-        val end = com.amap.api.services.core.LatLonPoint(points[i + 1].lat, points[i + 1].lng)
-        val fromAndTo = com.amap.api.services.route.RouteSearch.FromAndTo(start, end)
-
-        // 创建驾车路线查询 (0: 速度优先，不考虑路况)
-        val query = com.amap.api.services.route.RouteSearch.DriveRouteQuery(
-            fromAndTo,
-            com.amap.api.services.route.RouteSearch.DrivingDefault,
-            null,
-            null,
-            ""
-        )
-
-        val result = routeSearch.calculateDriveRoute(query)
-        currentCoroutineContext().ensureActive()
-        val path = result?.paths?.firstOrNull() ?: return null
-        val segmentPoints = mutableListOf<RoutePoint>()
-        val stepEndIndices = mutableListOf<Int>()
-        for (step in path.steps) {
-            for (polyline in step.polyline) {
-                segmentPoints.add(
-                    RoutePoint(
-                        polyline.latitude,
-                        polyline.longitude,
-                        0.0
-                    )
-                )
-            }
-            if (segmentPoints.isNotEmpty()) {
-                stepEndIndices.add(segmentPoints.size - 1)
-            }
-        }
-        if (segmentPoints.size < 2) return null
-        val trafficLights = path.totalTrafficlights
-        if (trafficLights > 0 && stepEndIndices.isNotEmpty()) {
-            stepEndIndices.shuffled().take(trafficLights).forEach { idx ->
-                segmentPoints[idx] = segmentPoints[idx].copy(waitSec = 15.0)
-            }
-        }
-        allRealPoints.addAll(segmentPoints)
-    }
-    return allRealPoints.takeIf { it.size >= 2 }
 }
 
 private fun MainViewModel.startSimulationWithPoints(pointsToRun: List<RoutePoint>, state: AppState) {
@@ -459,27 +403,6 @@ internal fun MainViewModel.stopRoutePlanning() {
 }
 
 // 保存位置
-internal fun MainViewModel.saveCurrentLocation(name: String, selected: Pair<String, String>): Boolean {
-    val state = _uiState.value
-    if (state.latitudeInput != selected.first || state.longitudeInput != selected.second) return false
-    val lng = state.longitudeInput.toDoubleOrNull() ?: return false
-    val lat = state.latitudeInput.toDoubleOrNull() ?: return false
-    if (!validMapPoint(lat, lng)) return false
-    settingsRepository.addSavedLocation(
-        SavedLocation(
-            name,
-            lat,
-            lng,
-            state.collectedWifiJson,
-            state.collectedCellJson,
-            // 此前漏了这一段，导致从定位页保存的收藏点丢失蓝牙指纹
-            state.collectedBluetoothJson
-        )
-    )
-    _uiState.update { it.copy(savedLocations = settingsRepository.getSavedLocations(), mapUndo = null) }
-    return true
-}
-
 /** 与卡片标题（LocalDataItem.primaryTitle）保持一致的取名优先级：地名优先，其次备注——
  *  否则收藏成功的 Toast 报的名字会和用户在列表上看到的标题对不上。 */
 
@@ -556,37 +479,6 @@ internal fun MainViewModel.syncFavoriteCoordinateIfExists(locationId: Long, newL
     settingsRepository.removeSavedLocation(existing)
     settingsRepository.addSavedLocation(existing.copy(lat = newLat, lng = newLng))
     _uiState.update { it.copy(savedLocations = settingsRepository.getSavedLocations()) }
-}
-
-internal fun MainViewModel.parseWifiCount(wifiJson: String?): Int {
-    if (wifiJson.isNullOrBlank()) return 0
-    return try {
-        val obj = org.json.JSONObject(wifiJson)
-        val nearbyCount = obj.optJSONArray("nearbyWifi")?.length() ?: 0
-        val connectedCount = if (obj.optBoolean("isConnected", false) && !obj.isNull("connectedWifi")) 1 else 0
-        nearbyCount + connectedCount
-    } catch (e: Exception) {
-        try {
-            org.json.JSONArray(wifiJson).length()
-        } catch (e2: Exception) {
-            0
-        }
-    }
-}
-
-internal fun MainViewModel.loadSavedLocation(loc: SavedLocation) {
-    val wifiCount = parseWifiCount(loc.wifiJson)
-    _uiState.update {
-        it.copy(
-            latitudeInput = loc.lat.toString(),
-            longitudeInput = loc.lng.toString(),
-            collectedBluetoothJson = loc.bluetoothJson,
-            collectedWifiJson = loc.wifiJson,
-            collectedCellJson = loc.cellJson,
-            wifiApCount = wifiCount,
-            wifiLoadStatus = if (wifiCount > 0) com.vincenthzr.locationspoofer.data.model.WifiLoadStatus.DONE else com.vincenthzr.locationspoofer.data.model.WifiLoadStatus.IDLE
-        )
-    }
 }
 
 internal fun MainViewModel.removeSavedLocation(location: SavedLocation) {
