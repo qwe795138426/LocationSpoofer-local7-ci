@@ -1,0 +1,3 @@
+<resources>
+    <string name="preview_selected">坐标已验证。此预览未连接或启动定位服务。</string>
+</resources>

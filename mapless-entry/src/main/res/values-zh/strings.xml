@@ -1,0 +1,8 @@
+<resources>
+    <string name="mapless_description">输入 WGS-84 坐标。此模式不提供地图或地点搜索。选择坐标不会启动模拟。</string>
+    <string name="mapless_latitude">纬度（WGS-84）</string>
+    <string name="mapless_longitude">经度（WGS-84）</string>
+    <string name="mapless_invalid">请输入范围内的十进制经纬度。</string>
+    <string name="mapless_busy">请先停止当前操作，再修改选中位置。</string>
+    <string name="mapless_apply">选择坐标</string>
+</resources>

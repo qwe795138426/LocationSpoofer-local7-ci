@@ -15,6 +15,7 @@ android {
 
     defaultConfig {
         minSdk = 26
+        missingDimensionStrategy("mapSurface", "mapless")
 
         // 库模块没有自己的 versionName，这里手动生成一个同名 BuildConfig 字段，
         // 和 :app 共用 gradle.properties 里的同一个版本号来源，
@@ -89,6 +90,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":mapless-entry"))
     implementation(project(":core-data"))
     implementation(project(":core-geo"))
 

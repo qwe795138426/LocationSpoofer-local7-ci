@@ -1,0 +1,3 @@
+<resources>
+    <string name="preview_selected">Coordinates validated. This preview does not connect to or start the location service.</string>
+</resources>
