@@ -98,13 +98,20 @@ jobs:
             exit 1
           fi
           echo 'PASS: synthetic AMap dependency rejected by the mapless boundary guard'
+      - name: Run synthetic manifest differential controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ci/check-original-manifest-content.py
+          python3 tools/mapless-phase2/tests/test_ci_guards.py
       - name: Compile hosts and run release R8
         shell: bash
         run: |
           set -euo pipefail
           unset GOOGLE_MAPS_API_KEY KEYSTORE_FILE_PATH KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
           "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app:minifyGlobalReleaseWithR8 :app-mapless:minifyGlobalReleaseWithR8 :app-mapless:minifyScopedReleaseWithR8 :app-mapless:processGlobalReleaseManifest :app-mapless:processScopedReleaseManifest
-          python3 ci/check-mapless-manifests.py
+          python3 ci/check-mapless-manifests.py --summary ci-evidence/test-summary.json
+          python3 ci/check-manifest-differential.py --summary ci-evidence/test-summary.json
       - name: Upload source and test summary only
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
