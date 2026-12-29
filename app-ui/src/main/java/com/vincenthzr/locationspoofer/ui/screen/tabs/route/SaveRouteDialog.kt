@@ -32,6 +32,8 @@ import com.vincenthzr.locationspoofer.ui.R
 import com.vincenthzr.locationspoofer.data.model.RoutePoint
 import com.vincenthzr.locationspoofer.data.model.RouteSave
 import com.vincenthzr.locationspoofer.data.model.RouteSaveStatus
+import com.vincenthzr.locationspoofer.data.model.dismissible
+import com.vincenthzr.locationspoofer.data.model.editable
 import com.vincenthzr.locationspoofer.ui.theme.AccentBlue
 import com.vincenthzr.locationspoofer.ui.theme.AppColors
 import com.vincenthzr.locationspoofer.ui.theme.noRippleClickable
@@ -50,7 +52,8 @@ fun SaveRouteDialog(
     var routeName by remember { mutableStateOf("") }
     val request = remember { RouteSave(routePoints) }
     val status by request.state.collectAsState()
-    val editable = status == RouteSaveStatus.EDITING || status == RouteSaveStatus.FAILED
+    val editable = status.editable
+    val dismissible = status.dismissible
     val submit = { viewModel.saveRoute(routeName, request) }
     LaunchedEffect(status) {
         if (status == RouteSaveStatus.SAVED) {
@@ -66,7 +69,7 @@ fun SaveRouteDialog(
     }
 
     Dialog(
-        onDismissRequest = { if (editable) onDismiss() },
+        onDismissRequest = { if (dismissible) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         MiuixCard(
@@ -178,8 +181,9 @@ fun SaveRouteDialog(
                     }
                 }
 
-                if (status == RouteSaveStatus.FAILED) {
-                    Text(stringResource(R.string.route_save_failed), color = MaterialTheme.colorScheme.error)
+                if (status == RouteSaveStatus.FAILED || status == RouteSaveStatus.UNCERTAIN) {
+                    val message = if (status == RouteSaveStatus.UNCERTAIN) R.string.route_save_uncertain else R.string.route_save_failed
+                    Text(stringResource(message), color = MaterialTheme.colorScheme.error)
                 }
 
                 // 底部操作按钮
@@ -196,14 +200,18 @@ fun SaveRouteDialog(
                             .background(
                                 if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
                             )
-                            .noRippleClickable { if (editable) onDismiss() },
+                            .noRippleClickable { if (dismissible) onDismiss() },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = stringResource(if (editable) R.string.cancel else R.string.route_saving),
+                            text = stringResource(when {
+                                status == RouteSaveStatus.UNCERTAIN -> R.string.close
+                                dismissible -> R.string.cancel
+                                else -> R.string.route_saving
+                            }),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (editable) 0.7f else 0.35f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dismissible) 0.7f else 0.35f)
                         )
                     }
 
@@ -221,7 +229,7 @@ fun SaveRouteDialog(
                             .height(44.dp)
                     ) {
                         Text(
-                            text = stringResource(if (editable) R.string.save else R.string.route_saving),
+                            text = stringResource(if (status == RouteSaveStatus.SAVING) R.string.route_saving else R.string.save),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
                         )

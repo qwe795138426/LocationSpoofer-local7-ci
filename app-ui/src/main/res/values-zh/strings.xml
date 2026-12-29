@@ -37,7 +37,8 @@
     <string name="save_route">保存路线</string>
     <string name="route_name">路线名称</string>
     <string name="route_saving">保存中…</string>
-    <string name="route_save_failed">路线保存失败，请重试。</string>
+    <string name="route_save_failed">无法确认路线是否已保存，请先检查已保存的路线，再决定是否重试。</string>
+    <string name="route_save_uncertain">保存被中断，路线可能已保存。请关闭对话框并检查已保存的路线，再决定是否重试。</string>
     <string name="save_success">保存成功！</string>
     <string name="route_library">路线库</string>
     <string name="no_saved_routes">暂无保存路线</string>

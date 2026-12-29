@@ -42,11 +42,14 @@ class RouteSaveTest {
         assertEquals(RouteSaveStatus.EDITING, request.state.value)
     }
 
-    @Test fun cancellationDoesNotReportSuccessOrOrdinaryFailure() = runBlocking {
+    @Test fun cancellationAfterInsertionBeginsHasUncertainRecoverableState() = runBlocking {
         val request = RouteSave(points)
         val error = runCatching { request.submit("route") { _, _ -> throw CancellationException() } }.exceptionOrNull()
         assertTrue(error is CancellationException)
-        assertEquals(RouteSaveStatus.EDITING, request.state.value)
+        assertEquals(RouteSaveStatus.UNCERTAIN, request.state.value)
+        assertFalse(request.state.value.editable)
+        assertTrue(request.state.value.dismissible)
+        request.submit("route") { _, _ -> fail("uncertain write must not be repeated") }
     }
 
     @Test fun independentDialogsAllowSameNameWithoutSharingResults() = runBlocking {

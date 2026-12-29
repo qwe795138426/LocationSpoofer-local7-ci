@@ -66,3 +66,4 @@ pkg=com/vincenthzr/locationspoofer
 python3 "$root/tools/mapless-phase2/check-mapless-boundary.py"
 python3 "$root/tools/mapless-phase2/tests/test_ci_guards.py"
 python3 "$root/tools/mapless-phase2/tests/test_record_sql.py"
+python3 "$root/tools/mapless-phase2/tests/test_synthetic_ci_report.py"

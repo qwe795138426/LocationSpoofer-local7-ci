@@ -1,0 +1,26 @@
+// Populate the existing Gradle artifact cache for the synthetic JVM contract suite.
+// Use only the repositories already declared by the project; no dependency is added to an app variant.
+gradle.projectsEvaluated {
+    def host = gradle.rootProject.project(':app-mapless')
+    host.tasks.register('prepareMaplessSyntheticTests') {
+        group = 'verification'
+        doLast {
+            [
+                'org.jetbrains.kotlin:kotlin-compiler-embeddable:2.3.21',
+                'org.jetbrains.kotlin:kotlin-script-runtime:2.3.21',
+                'org.jetbrains.kotlin:kotlin-reflect:2.3.21',
+                'org.jetbrains.kotlin:kotlin-stdlib:2.3.21',
+                'org.jetbrains:annotations:13.0',
+                'org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2',
+                'org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.6.3',
+                'org.json:json:20231013'
+            ].each { coordinate ->
+                def configuration = host.configurations.detachedConfiguration(host.dependencies.create(coordinate))
+                configuration.transitive = false
+                def files = configuration.files
+                if (files.size() != 1 || !files.first().isFile()) throw new GradleException("Missing ${coordinate}")
+                println("Prepared ${coordinate}")
+            }
+        }
+    }
+}

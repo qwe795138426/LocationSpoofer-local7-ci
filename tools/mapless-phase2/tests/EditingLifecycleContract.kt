@@ -86,14 +86,54 @@ fun main() = runBlocking {
             pending.submit("duplicate") { _, _ -> overlappingWrite = true }
             check(!overlappingWrite && pending.state.value == RouteSaveStatus.SAVING)
             job.cancelAndJoin()
-            check(pending.state.value == RouteSaveStatus.EDITING)
+            // Once the insertion callback has started, cancellation alone cannot
+            // tell whether storage committed before the exception reached us.
+            check(pending.state.value == RouteSaveStatus.UNCERTAIN)
+            check(!pending.state.value.editable && pending.state.value.dismissible)
+            check(RouteSaveStatus.EDITING.editable && RouteSaveStatus.FAILED.editable)
+            check(!RouteSaveStatus.SAVING.dismissible && !RouteSaveStatus.SAVED.dismissible)
+            pending.submit("must not duplicate") { _, _ -> overlappingWrite = true }
+            check(!overlappingWrite)
             check(SavedRouteJson.decode(Files.readString(path)).size == 2)
+
+            val uncertain = RouteSave(listOf(RoutePoint(8.0, 9.0)))
+            var uncertainWrites = 0
+            val cancelledAfterCommit = runCatching {
+                uncertain.submit("uncertain") { _, draft ->
+                    Files.writeString(path, SavedRouteJson.encode(draft))
+                    uncertainWrites++
+                    throw CancellationException("synthetic return handoff")
+                }
+            }.exceptionOrNull()
+            check(cancelledAfterCommit is CancellationException)
+            check(SavedRouteJson.decode(Files.readString(path)) == listOf(RoutePoint(8.0, 9.0)))
+            check(uncertain.state.value == RouteSaveStatus.UNCERTAIN)
+            uncertain.submit("must not duplicate") { _, _ -> uncertainWrites++ }
+            check(uncertainWrites == 1)
+
+            val beforeStart = RouteSave(listOf(RoutePoint(6.0, 7.0)))
+            var beforeStartWrites = 0
+            val alreadyCancelled = launch(start = CoroutineStart.UNDISPATCHED) {
+                currentCoroutineContext().cancel()
+                beforeStart.submit("pre-cancelled") { _, _ -> beforeStartWrites++ }
+            }
+            alreadyCancelled.join()
+            check(beforeStartWrites == 0 && beforeStart.state.value == RouteSaveStatus.EDITING)
 
             val retry = RouteSave(listOf(RoutePoint(5.0, 6.0)))
             retry.submit("failed") { _, _ -> throw IllegalStateException("synthetic failure") }
             check(retry.state.value == RouteSaveStatus.FAILED)
             retry.submit("retry") { _, _ -> }
             check(retry.state.value == RouteSaveStatus.SAVED)
+
+            val failedAfterWrite = RouteSave(listOf(RoutePoint(8.5, 9.5)))
+            failedAfterWrite.submit("possible commit") { _, draft ->
+                Files.writeString(path, SavedRouteJson.encode(draft))
+                throw IllegalStateException("synthetic post-write error")
+            }
+            check(failedAfterWrite.state.value == RouteSaveStatus.FAILED)
+            check(failedAfterWrite.state.value.editable && failedAfterWrite.state.value.dismissible)
+            check(SavedRouteJson.decode(Files.readString(path)) == listOf(RoutePoint(8.5, 9.5)))
 
             // An insert which returned normally has committed, even if its coroutine
             // was cancelled immediately after that write. Avoid reporting an editable

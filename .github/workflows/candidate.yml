@@ -72,8 +72,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 --rerun-tasks -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app-ui:testGlobalMapsDebugUnitTest :app-ui:testGlobalMaplessDebugUnitTest :core-data:testGlobalDebugUnitTest :core-geo:test
+          unset GOOGLE_MAPS_API_KEY KEYSTORE_FILE_PATH KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
+          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 --rerun-tasks -I ci/mapless-test-fixtures.init.gradle -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app-ui:testGlobalMapsDebugUnitTest :app-ui:testGlobalMaplessDebugUnitTest :core-data:testGlobalDebugUnitTest :core-geo:test :app-mapless:prepareMaplessSyntheticTests
           python3 ci/check-mapless-results.py
+      - name: Run synthetic route and persistence suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GOOGLE_MAPS_API_KEY KEYSTORE_FILE_PATH KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
+          python3 ci/run-mapless-synthetic.py
       - name: Verify map SDK negative control
         shell: bash
         run: |
