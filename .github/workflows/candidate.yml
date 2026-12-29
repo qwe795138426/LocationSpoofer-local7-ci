@@ -1,14 +1,12 @@
-name: Global source tests and compile
+# PREPARATION ONLY: not a GitHub Actions workflow until explicitly installed and authorized.
+name: Mapless host candidate verification
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - ci/global-local7
 permissions:
   contents: read
 jobs:
   verify:
-    if: ${{ github.repository == 'qwe795138426/LocationSpoofer-local7-ci' && github.ref == 'refs/heads/ci/global-local7' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.deleted == false)) }}
+    if: ${{ github.repository == 'qwe795138426/LocationSpoofer-local7-ci' && github.ref == 'refs/heads/ci/mapless-phase2' && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -58,40 +56,49 @@ jobs:
           mkdir -p ci-evidence
           git rev-parse HEAD HEAD^{tree} > ci-evidence/commit-tree.txt
           git ls-files -z | xargs -0 sha256sum > ci-evidence/source-sha256.txt
-      - name: Verify release OkHttp dependency resolution
-        shell: bash
-        run: |
-          set -euo pipefail
-          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app:dependencyInsight --configuration globalReleaseRuntimeClasspath --dependency com.squareup.okhttp3:okhttp | tee "$RUNNER_TEMP/okhttp-insight.txt"
-          python3 - <<'PY'
-          import os, pathlib, re
-          text = (pathlib.Path(os.environ['RUNNER_TEMP']) / 'okhttp-insight.txt').read_text()
-          pattern = r'^com\.squareup\.okhttp3:okhttp:4\.12\.1(?:\s|$)'
-          if not any(re.match(pattern, line) and ' -> ' not in line for line in text.splitlines()):
-              raise SystemExit('Release runtime did not select OkHttp 4.12.1')
-          print('PASS: release runtime resolves OkHttp 4.12.1')
-          PY
-      - name: Run unit tests
-        shell: bash
-        run: |
-          set -euo pipefail
-          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 --rerun-tasks -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app-ui:testGlobalDebugUnitTest :core-data:testGlobalDebugUnitTest :core-geo:test
-          python3 ci/check-results.py
-      - name: Compile and run R8
+      - name: Verify mapless dependency boundaries
         shell: bash
         run: |
           set -euo pipefail
           unset GOOGLE_MAPS_API_KEY KEYSTORE_FILE_PATH KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
-          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app:minifyGlobalReleaseWithR8
-      - name: Verify resolved OkHttp artifact
+          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 -I ci/mapless-dependencies.init.gradle -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app-mapless:verifyMaplessDependencies
+      - name: Run inherited unit tests on both surfaces
         shell: bash
         run: |
           set -euo pipefail
-          cache="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1/com.squareup.okhttp3/okhttp/4.12.1"
-          test -d "$cache"
-          mapfile -t jars < <(find "$cache" -type f -name 'okhttp-4.12.1.jar')
-          ((${#jars[@]} == 1)) || { echo 'Expected exactly one resolved OkHttp 4.12.1 JAR' >&2; exit 1; }
-          echo '86706f20171c58167b4acca46a66a4039d6b7927543b5ed944b7311c3cb52de0  '"${jars[0]}" | sha256sum -c -
+          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 --rerun-tasks -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app-ui:testGlobalMapsDebugUnitTest :app-ui:testGlobalMaplessDebugUnitTest :core-data:testGlobalDebugUnitTest :core-geo:test
+          python3 ci/check-mapless-results.py
+      - name: Verify map SDK negative control
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GOOGLE_MAPS_API_KEY KEYSTORE_FILE_PATH KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
+          printf '%s\n' \
+            "gradle.projectsEvaluated {" \
+            "    def host = gradle.rootProject.project(':app-mapless')" \
+            "    ['globalReleaseRuntimeClasspath', 'scopedReleaseRuntimeClasspath'].each { name ->" \
+            "        host.configurations.getByName(name).resolutionStrategy.dependencySubstitution {" \
+            "            substitute module('com.squareup.okhttp3:okhttp') using module('com.amap.api:3dmap:10.0.600')" \
+            "        }" \
+            "    }" \
+            "}" > "$RUNNER_TEMP/mapless-negative.init.gradle"
+          set +e
+          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 -I "$RUNNER_TEMP/mapless-negative.init.gradle" -I ci/mapless-dependencies.init.gradle -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app-mapless:verifyMaplessDependencies > "$RUNNER_TEMP/mapless-negative.log" 2>&1
+          status=$?
+          set -e
+          if [[ $status -eq 0 ]] || ! grep -Eq 'prohibited SDKs:.*com\.amap\.api:3dmap:10\.0\.600' "$RUNNER_TEMP/mapless-negative.log"; then
+            echo 'Negative control failed for an unexpected reason:' >&2
+            tail -100 "$RUNNER_TEMP/mapless-negative.log" >&2
+            exit 1
+          fi
+          echo 'PASS: synthetic AMap dependency rejected by the mapless boundary guard'
+      - name: Compile hosts and run release R8
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GOOGLE_MAPS_API_KEY KEYSTORE_FILE_PATH KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
+          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app:minifyGlobalReleaseWithR8 :app-mapless:minifyGlobalReleaseWithR8 :app-mapless:minifyScopedReleaseWithR8 :app-mapless:processGlobalReleaseManifest :app-mapless:processScopedReleaseManifest
+          python3 ci/check-mapless-manifests.py
       - name: Upload source and test summary only
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
