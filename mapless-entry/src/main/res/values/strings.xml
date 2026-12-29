@@ -1,5 +1,5 @@
 <resources>
-    <string name="mapless_description">Enter WGS-84 coordinates. No map or place search is available. Selecting coordinates does not start a session.</string>
+    <string name="mapless_description">Enter WGS-84 coordinates. Selecting a point does not start a simulation; it may update one already running.</string>
     <string name="mapless_latitude">Latitude (WGS-84)</string>
     <string name="mapless_longitude">Longitude (WGS-84)</string>
     <string name="mapless_invalid">Enter valid decimal coordinates within the latitude and longitude limits.</string>

@@ -36,7 +36,8 @@ fun CoordinateInputCard(
     uiState: AppState,
     isDark: Boolean,
     onSaveClick: () -> Unit,
-    onCustomClick: () -> Unit
+    onCustomClick: () -> Unit,
+    onManualWgs84Click: () -> Unit
 ) {
     val textSecondary = AppColors.textSecondary(isDark)
 
@@ -139,6 +140,10 @@ fun CoordinateInputCard(
                         )
                     }
                 }
+            }
+
+            TextButton(onClick = onManualWgs84Click) {
+                Text(stringResource(R.string.manual_wgs84_entry))
             }
 
             if (uiState.pinnedCollectedLocationId != null) {

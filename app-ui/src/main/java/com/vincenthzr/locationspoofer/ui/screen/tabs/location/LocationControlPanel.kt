@@ -61,6 +61,7 @@ fun LocationControlPanel(
     onCoordCardHeightMeasured: (Int) -> Unit,
     onSaveClick: () -> Unit,
     onCustomClick: () -> Unit,
+    onManualWgs84Click: () -> Unit,
     onStartFixedSpoofing: () -> Unit,
     onStopSpoofing: () -> Unit,
     onSelectSavedLocation: (SavedLocation) -> Unit,
@@ -314,7 +315,8 @@ fun LocationControlPanel(
                         uiState = uiState,
                         isDark = isDark,
                         onSaveClick = onSaveClick,
-                        onCustomClick = onCustomClick
+                        onCustomClick = onCustomClick,
+                        onManualWgs84Click = onManualWgs84Click
                     )
 
                     Spacer(Modifier.height(12.dp))

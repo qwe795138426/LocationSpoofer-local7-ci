@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="manual_wgs84_entry">Enter WGS-84 coordinates</string>
+</resources>

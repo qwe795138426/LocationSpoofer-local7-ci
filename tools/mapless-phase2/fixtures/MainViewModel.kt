@@ -1,21 +1,27 @@
 package com.vincenthzr.locationspoofer.viewmodel
+
+import com.vincenthzr.locationspoofer.data.model.AppState
+import com.vincenthzr.locationspoofer.data.model.canPickMapPoint
+import com.vincenthzr.locationspoofer.data.model.pickMapPoint
+import com.vincenthzr.locationspoofer.data.model.validMapPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 
-data class FixtureState(
-    val canStartFixed: Boolean = true,
-    val isContinuousScanning: Boolean = false,
-    val isStoppingCollection: Boolean = false,
-    val latitudeInput: String = "",
-    val longitudeInput: String = "",
-    val selectedCollectionRouteId: Long? = 1,
-    val pinnedCollectedLocationId: Long? = 1,
-    val pinnedLocationName: String? = "fixture",
-    val mapUndo: String? = "fixture",
-    val showCoordinateError: Boolean = true,
-)
+/** Stand-in for the Android-dependent owner; the production pure selection reducer is real. */
 class MainViewModel {
-    val _uiState = MutableStateFlow(FixtureState())
+    val _uiState = MutableStateFlow(AppState())
     var pinnedLocationRecordId: Long? = 1
     var evaluations = 0
+    var liveUpdates = 0
+    var calls = 0
 }
-fun MainViewModel.evaluateMockCapabilities() { evaluations++ }
+
+internal fun MainViewModel.confirmMapPoint(lat: Double, lng: Double): Boolean {
+    calls++
+    val before = _uiState.value
+    val picked = before.pickMapPoint(lat, lng)
+    if (picked === before) return before.canPickMapPoint && validMapPoint(lat, lng)
+    if (!_uiState.compareAndSet(before, picked)) return false
+    pinnedLocationRecordId = null
+    if (picked.isSpoofingActive) liveUpdates++ else evaluations++
+    return true
+}

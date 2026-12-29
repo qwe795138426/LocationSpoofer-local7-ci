@@ -38,6 +38,8 @@ import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.Card
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +67,7 @@ import com.vincenthzr.locationspoofer.data.model.AppState
 import com.vincenthzr.locationspoofer.data.model.SearchMode
 import com.vincenthzr.locationspoofer.ui.components.AppMapController
 import com.vincenthzr.locationspoofer.ui.components.LocalEnvironmentDataDialog
+import com.vincenthzr.locationspoofer.ui.components.mapless.ManualCoordinateForMainViewModel
 import com.vincenthzr.locationspoofer.ui.screen.*
 import com.vincenthzr.locationspoofer.ui.screen.spoofing.SpoofingIntent
 import com.vincenthzr.locationspoofer.ui.theme.AccentBlue
@@ -128,6 +131,10 @@ fun LocationTab(
     var searchBounds by remember { mutableStateOf(Rect.Zero) }
     var searchResultBounds by remember { mutableStateOf(Rect.Zero) }
     var showLocalDataDialog by remember { mutableStateOf(false) }
+    var showManualWgs84Dialog by remember { mutableStateOf(false) }
+    LaunchedEffect(isActive) {
+        if (!isActive) showManualWgs84Dialog = false
+    }
 
     // Never restore an unlocked camera after switching tabs, maps, or sessions.
     val editable = isActive && !isSearching && uiState.canPickMapPoint
@@ -430,6 +437,7 @@ fun LocationTab(
                         } else Toast.makeText(context, R.string.map_pick_invalid, Toast.LENGTH_SHORT).show()
                     },
                     onCustomClick = { onIntent(SpoofingIntent.SetCustomCoordDialogVisible(true)) },
+                    onManualWgs84Click = { showManualWgs84Dialog = true },
                     onStartFixedSpoofing = {
                         dragEdit = false
                         if (uiState.canStartFixed) onIntent(SpoofingIntent.SetStartSpoofingDialogVisible(true))
@@ -679,6 +687,32 @@ fun LocationTab(
             onAltitudeChange = viewModel::setAltitude,
             onAltitudeVariationChange = viewModel::setAltitudeVariation,
             onSatelliteCountChange = viewModel::setSatelliteCount
+        )
+    }
+
+    if (showManualWgs84Dialog && isActive) {
+        AlertDialog(
+            onDismissRequest = { showManualWgs84Dialog = false },
+            title = { Text(stringResource(R.string.manual_wgs84_entry)) },
+            text = {
+                ManualCoordinateForMainViewModel(
+                    viewModel = viewModel,
+                    enabled = isActive,
+                    onSelected = { selection ->
+                        dragEdit = false
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        mapController?.animateCamera(selection.gcjLatitude, selection.gcjLongitude, 17.5f)
+                        showManualWgs84Dialog = false
+                    },
+                )
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showManualWgs84Dialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
     }
 

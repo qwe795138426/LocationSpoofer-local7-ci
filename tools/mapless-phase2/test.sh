@@ -30,8 +30,10 @@ pkg=com/vincenthzr/locationspoofer
     -classpath "$out:$cp" -d "$out" \
     "$root/core-geo/src/main/kotlin/$pkg/utils/CoordinateUtils.kt" \
     "$root/core-geo/src/main/kotlin/$pkg/mapless/ManualCoordinateSelection.kt" \
+    "$root/app-ui/src/main/java/$pkg/data/model/MapSelection.kt" \
     "$root/mapless-entry/src/main/java/$pkg/maplessui/ManualCoordinateViewModel.kt" \
     "$root/app-ui/src/main/java/$pkg/viewmodel/MainViewModelManualCoordinate.kt" \
+    "$root/app-ui/src/main/java/$pkg/ui/components/mapless/ManualCoordinateForMainViewModel.kt" \
     "$root/tools/mapless-phase2/fixtures/"*.kt \
     "$root/tools/mapless-phase2/tests/ManualCoordinateContract.kt"
 "$java_bin" -Xmx64m -cp "$out:$cp" com.vincenthzr.locationspoofer.viewmodel.ManualCoordinateContractKt
