@@ -12,8 +12,7 @@ android {
     buildToolsVersion = "37.0.0"
     ndkVersion = "30.0.16248370"
     defaultConfig { minSdk = 26 }
-    flavorDimensions += "mapSurface"
-    productFlavors { create("mapless") { dimension = "mapSurface" } }
+    // The shared coordinate form has no surface-specific sources; both hosts use it.
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

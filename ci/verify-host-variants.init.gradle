@@ -1,0 +1,45 @@
+// Strict metadata regression for both host variants; Gradle's dependencies report can print FAILED and still exit zero.
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentSelector
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    root.tasks.register('verifyHostVariantResolution') {
+        group = 'verification'
+        doLast {
+            [
+                [':app', 'globalReleaseCompileClasspath', 'global', 'maps'],
+                [':app', 'globalReleaseRuntimeClasspath', 'global', 'maps'],
+                [':app-mapless', 'globalReleaseCompileClasspath', 'global', 'mapless'],
+                [':app-mapless', 'globalReleaseRuntimeClasspath', 'global', 'mapless'],
+                [':app-mapless', 'scopedReleaseCompileClasspath', 'scoped', 'mapless'],
+                [':app-mapless', 'scopedReleaseRuntimeClasspath', 'scoped', 'mapless']
+            ].each { spec ->
+                def (path, config, scheme, surface) = spec
+                def graph = root.project(path).configurations.getByName(config).incoming.resolutionResult
+                def unresolved = graph.allDependencies.findAll { it instanceof UnresolvedDependencyResult }
+                if (!unresolved.isEmpty()) throw new GradleException("${path}/${config}: unresolved: ${unresolved*.attempted}")
+                def ui = graph.rootComponent.get().dependencies.findAll {
+                    it instanceof ResolvedDependencyResult && it.requested instanceof ProjectComponentSelector && it.requested.projectPath == ':app-ui'
+                }
+                if (ui.size() != 1) throw new GradleException("${path}/${config}: expected one app-ui edge")
+                def attrs = ui[0].resolvedVariant.attributes
+                def surfaceKey = attrs.keySet().find { it.name == 'com.android.build.api.attributes.ProductFlavor:mapSurface' }
+                def schemeKey = attrs.keySet().find { it.name == 'com.android.build.api.attributes.ProductFlavor:scheme' }
+                if (surfaceKey == null || attrs.getAttribute(surfaceKey) != surface ||
+                    schemeKey == null || attrs.getAttribute(schemeKey) != scheme)
+                    throw new GradleException("${path}/${config}: wrong app-ui variant: ${attrs}")
+                def entry = graph.allDependencies.findAll {
+                    it instanceof ResolvedDependencyResult && it.selected.id instanceof ProjectComponentIdentifier && it.selected.id.projectPath == ':mapless-entry'
+                }
+                if (config.endsWith('RuntimeClasspath') && entry.isEmpty()) throw new GradleException("${path}/${config}: shared coordinate form not resolved")
+                if (entry.any { e -> e.resolvedVariant.attributes.keySet().any { it.name == 'com.android.build.api.attributes.ProductFlavor:mapSurface' } })
+                    throw new GradleException("${path}/${config}: shared coordinate form still has a surface dimension")
+                def shared = entry.isEmpty() ? 'not exposed on compile classpath' : 'shared coordinate form resolved'
+                println("PASS ${path}/${config}: app-ui ${scheme}/${surface}, ${shared}, no unresolved dependencies")
+            }
+        }
+    }
+}

@@ -36,7 +36,6 @@ android {
     productFlavors {
         create("maps") {
             dimension = "mapSurface"
-            matchingFallbacks += "mapless" // mapless-entry supplies the shared coordinate form
         }
         create("mapless") {
             dimension = "mapSurface"
