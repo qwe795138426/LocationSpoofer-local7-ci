@@ -50,6 +50,7 @@ class MainViewModel(
 ) : ViewModel() {
     internal var gaitRecordingJob: Job? = null
     internal var mockCapabilitiesJob: Job? = null
+    internal var collectedSelectionJob: Job? = null
     internal var environmentUpdateJob: Job? = null
 
     val collectionRoutes = environmentDao.observeCollectionRoutes().distinctUntilChanged()

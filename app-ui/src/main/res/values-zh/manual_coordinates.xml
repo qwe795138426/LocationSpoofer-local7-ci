@@ -7,4 +7,10 @@
     <string name="mapless_current_location_selected">已选择当前位置。</string>
     <string name="mapless_location_stop_first">请先停止当前模拟，再选择当前位置。</string>
     <string name="mapless_road_unavailable">道路匹配需要地图服务，请关闭后使用直线路段。</string>
+    <string name="mapless_latitude_label">纬度（WGS-84）</string>
+    <string name="mapless_longitude_label">经度（WGS-84）</string>
+    <string name="mapless_coordinates_invalid">请输入有效的 WGS-84 纬度和经度。</string>
+    <string name="mapless_collection_too_close">请选取距离上一个点至少 2 米的位置。</string>
+    <string name="mapless_collected_selected">已选择采集位置。</string>
+    <string name="mapless_collected_not_selected">无法选择该位置；数据可能已变化或其他操作正在进行。</string>
 </resources>

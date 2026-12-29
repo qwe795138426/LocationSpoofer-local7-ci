@@ -5,6 +5,8 @@ import com.amap.api.maps.MapsInitializer
 import com.amap.api.services.core.ServiceSettings
 import com.google.android.libraries.places.api.Places
 
+internal const val requiresMapConsent = true
+
 internal fun LocationApp.initializeMapProviders() {
         val prefs = getSharedPreferences("app_settings", android.content.Context.MODE_PRIVATE)
         MapsInitializer.updatePrivacyShow(this, true, true)

@@ -4,7 +4,6 @@ import androidx.lifecycle.viewModelScope
 import com.vincenthzr.locationspoofer.data.db.CollectionRouteRecord
 import com.vincenthzr.locationspoofer.data.db.CompleteLocation
 import com.vincenthzr.locationspoofer.data.model.CollectionRouteMatcher
-import com.vincenthzr.locationspoofer.data.model.RoutePoint
 import com.vincenthzr.locationspoofer.data.model.geometry
 import com.vincenthzr.locationspoofer.utils.CoordinateUtils.LatLng
 import com.vincenthzr.locationspoofer.utils.GeoMath
@@ -17,13 +16,6 @@ import kotlinx.coroutines.withContext
 internal fun MainViewModel.setRouteCollection(enabled: Boolean) {
     if (_uiState.value.isContinuousScanning || _uiState.value.isStoppingCollection) return
     _uiState.update { it.copy(isRouteCollection = enabled, isDrawingCollectionRoute = enabled && it.collectionRoutePoints.size < 2) }
-}
-
-internal fun MainViewModel.addCollectionRoutePoint(lat: Double, lng: Double) {
-    if (_uiState.value.isContinuousScanning || _uiState.value.isStoppingCollection) return
-    val previous = _uiState.value.collectionRoutePoints.lastOrNull()
-    if (previous != null && GeoMath.distance(LatLng(previous.lat, previous.lng), LatLng(lat, lng)) < 2.0) return
-    _uiState.update { it.copy(collectionRoutePoints = it.collectionRoutePoints + RoutePoint(lat, lng)) }
 }
 
 internal fun MainViewModel.undoCollectionRoutePoint() {

@@ -148,6 +148,8 @@ internal fun MainViewModel.joystickMaxSpeedMs(): Float =
 internal fun MainViewModel.confirmMapPoint(
     lat: Double, lng: Double, pin: Long? = null, label: String? = null, saved: SavedLocation? = null
 ): Boolean {
+    collectedSelectionJob?.cancel()
+    collectedSelectionJob = null
     val before = _uiState.value
     val picked = before.pickMapPoint(lat, lng, pin, label)
     if (picked === before) {
@@ -218,6 +220,8 @@ internal fun MainViewModel.confirmMapPoint(
 }
 
 internal fun MainViewModel.undoMapPoint(token: MapUndo): Boolean {
+    collectedSelectionJob?.cancel()
+    collectedSelectionJob = null
     val before = _uiState.value
     val restored = before.undoMapPick(token)
     if (restored === before || !_uiState.compareAndSet(before, restored)) return false

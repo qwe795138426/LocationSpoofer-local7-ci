@@ -1,0 +1,88 @@
+# PREPARATION ONLY: not a GitHub Actions workflow until explicitly installed and authorized.
+name: Mapless host candidate verification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: ${{ github.repository == 'qwe795138426/LocationSpoofer-local7-ci' && github.ref == 'refs/heads/ci/mapless-phase2' && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17.0.17+10'
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21.0.9+10.0.LTS'
+      - name: Locate Android SDK tools and required packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${ANDROID_HOME:?Missing ANDROID_HOME}"
+          mapfile -t managers < <(find "$ANDROID_HOME/cmdline-tools" -mindepth 3 -maxdepth 3 -type f -name sdkmanager -perm /111 | sort -V)
+          if ((${#managers[@]} == 0)); then echo 'sdkmanager not found under cmdline-tools/*/bin' >&2; exit 1; fi
+          manager="${managers[${#managers[@]}-1]}"
+          echo "Using sdkmanager: $manager"
+          if [[ ! -s "$ANDROID_HOME/platforms/android-37.2/android.jar" || ! -x "$ANDROID_HOME/build-tools/37.0.0/aapt2" || ! -s "$ANDROID_HOME/ndk/30.0.16248370/source.properties" ]]; then
+            SDK_MANAGER="$manager" python3 - <<'PY'
+          import os, subprocess
+          sdk = os.environ['ANDROID_HOME']
+          manager = os.environ['SDK_MANAGER']
+          subprocess.run([manager, '--sdk_root=' + sdk, '--licenses'], input='y\n' * 200, text=True, check=True)
+          subprocess.run([manager, '--sdk_root=' + sdk, 'platforms;android-37.2', 'build-tools;37.0.0', 'ndk;30.0.16248370'], check=True)
+          PY
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+          test -x "$ANDROID_HOME/build-tools/37.0.0/aapt2"
+          test -s "$ANDROID_HOME/ndk/30.0.16248370/source.properties"
+      - name: Download and verify Gradle
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/gradle.zip" https://services.gradle.org/distributions/gradle-9.6.1-bin.zip
+          echo '9c0f7faeeb306cb14e4279a3e084ca6b596894089a0638e68a07c945a32c9e14  '"$RUNNER_TEMP/gradle.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+      - name: Record source identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ci-evidence
+          git rev-parse HEAD HEAD^{tree} > ci-evidence/commit-tree.txt
+          git ls-files -z | xargs -0 sha256sum > ci-evidence/source-sha256.txt
+      - name: Verify mapless dependency boundaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GOOGLE_MAPS_API_KEY KEYSTORE_FILE_PATH KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
+          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 -I ci/mapless-dependencies.init.gradle -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app-mapless:verifyMaplessDependencies
+      - name: Run inherited unit tests on both surfaces
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 --rerun-tasks -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app-ui:testGlobalMapsDebugUnitTest :app-ui:testGlobalMaplessDebugUnitTest :core-data:testGlobalDebugUnitTest :core-geo:test
+          python3 ci/check-mapless-results.py
+      - name: Compile hosts and run release R8
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GOOGLE_MAPS_API_KEY KEYSTORE_FILE_PATH KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
+          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app:minifyGlobalReleaseWithR8 :app-mapless:minifyGlobalReleaseWithR8 :app-mapless:minifyScopedReleaseWithR8 :app-mapless:processGlobalReleaseManifest :app-mapless:processScopedReleaseManifest
+          python3 ci/check-mapless-manifests.py
+      - name: Upload source and test summary only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: source-test-evidence-${{ github.sha }}
+          path: |
+            ci-evidence/commit-tree.txt
+            ci-evidence/source-sha256.txt
+            ci-evidence/test-summary.json
+          if-no-files-found: warn
+          retention-days: 7

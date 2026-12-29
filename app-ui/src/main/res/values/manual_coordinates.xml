@@ -7,4 +7,10 @@
     <string name="mapless_current_location_selected">Current location selected.</string>
     <string name="mapless_location_stop_first">Stop the current simulation before selecting your current location.</string>
     <string name="mapless_road_unavailable">Road matching requires a map provider. Turn it off to use straight segments.</string>
+    <string name="mapless_latitude_label">Latitude (WGS-84)</string>
+    <string name="mapless_longitude_label">Longitude (WGS-84)</string>
+    <string name="mapless_coordinates_invalid">Enter valid WGS-84 latitude and longitude.</string>
+    <string name="mapless_collection_too_close">Choose a point at least 2 metres from the previous point.</string>
+    <string name="mapless_collected_selected">Collected location selected.</string>
+    <string name="mapless_collected_not_selected">Location could not be selected; it may have changed or another operation is active.</string>
 </resources>

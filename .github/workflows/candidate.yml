@@ -8,6 +8,7 @@ permissions:
   contents: read
 jobs:
   verify:
+    if: ${{ github.repository == 'qwe795138426/LocationSpoofer-local7-ci' && github.ref == 'refs/heads/ci/global-local7' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.deleted == false)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -21,7 +22,7 @@ jobs:
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
-          java-version: '21.0.9+10'
+          java-version: '21.0.9+10.0.LTS'
       - name: Locate Android SDK tools and required packages
         shell: bash
         run: |
@@ -57,6 +58,19 @@ jobs:
           mkdir -p ci-evidence
           git rev-parse HEAD HEAD^{tree} > ci-evidence/commit-tree.txt
           git ls-files -z | xargs -0 sha256sum > ci-evidence/source-sha256.txt
+      - name: Verify release OkHttp dependency resolution
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app:dependencyInsight --configuration globalReleaseRuntimeClasspath --dependency com.squareup.okhttp3:okhttp | tee "$RUNNER_TEMP/okhttp-insight.txt"
+          python3 - <<'PY'
+          import os, pathlib, re
+          text = (pathlib.Path(os.environ['RUNNER_TEMP']) / 'okhttp-insight.txt').read_text()
+          pattern = r'^com\.squareup\.okhttp3:okhttp:4\.12\.1(?:\s|$)'
+          if not any(re.match(pattern, line) and ' -> ' not in line for line in text.splitlines()):
+              raise SystemExit('Release runtime did not select OkHttp 4.12.1')
+          print('PASS: release runtime resolves OkHttp 4.12.1')
+          PY
       - name: Run unit tests
         shell: bash
         run: |
@@ -68,7 +82,16 @@ jobs:
         run: |
           set -euo pipefail
           unset GOOGLE_MAPS_API_KEY KEYSTORE_FILE_PATH KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
-          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app:assembleGlobalRelease
+          "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app:minifyGlobalReleaseWithR8
+      - name: Verify resolved OkHttp artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          cache="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1/com.squareup.okhttp3/okhttp/4.12.1"
+          test -d "$cache"
+          mapfile -t jars < <(find "$cache" -type f -name 'okhttp-4.12.1.jar')
+          ((${#jars[@]} == 1)) || { echo 'Expected exactly one resolved OkHttp 4.12.1 JAR' >&2; exit 1; }
+          echo '86706f20171c58167b4acca46a66a4039d6b7927543b5ed944b7311c3cb52de0  '"${jars[0]}" | sha256sum -c -
       - name: Upload source and test summary only
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

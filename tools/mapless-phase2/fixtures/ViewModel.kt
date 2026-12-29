@@ -1,2 +1,10 @@
 package androidx.lifecycle
-open class ViewModel
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+open class ViewModel {
+    internal val fixtureScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+}
+val ViewModel.viewModelScope: CoroutineScope get() = fixtureScope

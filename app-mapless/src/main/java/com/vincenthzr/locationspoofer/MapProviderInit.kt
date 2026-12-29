@@ -1,4 +1,6 @@
 package com.vincenthzr.locationspoofer
 
-/** Mapless host has no map provider to initialize after the common consent screen. */
+internal const val requiresMapConsent = false
+
+/** Mapless host has no map provider to initialize. */
 internal fun LocationApp.initializeMapProviders() = Unit

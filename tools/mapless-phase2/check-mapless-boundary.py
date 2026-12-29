@@ -31,15 +31,19 @@ sources = [
     "service/src/main/java", "xposed/src/main/java", "mapless-entry/src/main/java",
 ]
 prohibited_import = re.compile(r"^\s*import\s+(?:com\.amap\.|com\.baidu\.|com\.google\.android\.(?:gms\.(?:maps|location)\.|libraries\.places\.))", re.M)
+prohibited_package = re.compile(r"com\.amap\.|com\.baidu\.|com\.google\.android\.(?:gms\.(?:maps|location)\.|libraries\.places\.)")
 for source in sources:
     directory = root / source
     for path in directory.rglob("*"):
         if path.suffix in (".kt", ".java"):
-            assert not prohibited_import.search(path.read_text()), f"SDK import in mapless source: {path}"
+            text = path.read_text()
+            assert not prohibited_import.search(text), f"SDK import in mapless source: {path}"
+            if not source.startswith("xposed/"):
+                assert not prohibited_package.search(text), f"SDK qualified reference in mapless source: {path}"
 
 for language in ("values", "values-zh"):
     path = root / f"app-ui/src/main/res/{language}/manual_coordinates.xml"
     strings = {e.attrib["name"] for e in ET.parse(path).getroot().findall("string")}
-    assert {"mapless_map_unavailable", "mapless_search_hint", "mapless_route_select_first", "mapless_current_location_selected", "mapless_location_stop_first", "mapless_road_unavailable"} <= strings
+    assert {"mapless_map_unavailable", "mapless_search_hint", "mapless_route_select_first", "mapless_current_location_selected", "mapless_location_stop_first", "mapless_road_unavailable", "mapless_latitude_label", "mapless_longitude_label", "mapless_coordinates_invalid", "mapless_collection_too_close", "mapless_collected_selected", "mapless_collected_not_selected"} <= strings
 
 print(f"PASS: {len(permissions(original))} direct permissions preserved; mapless source imports and app manifest boundary checked")

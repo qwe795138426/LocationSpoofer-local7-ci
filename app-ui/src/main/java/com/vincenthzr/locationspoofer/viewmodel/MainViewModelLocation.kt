@@ -1,7 +1,6 @@
 package com.vincenthzr.locationspoofer.viewmodel
 
 import android.content.Context
-import java.util.Locale
 import androidx.lifecycle.viewModelScope
 import com.vincenthzr.locationspoofer.ui.R
 import kotlinx.coroutines.Dispatchers
@@ -217,34 +216,9 @@ internal fun MainViewModel.evaluateMockCapabilities() {
     }
 }
 
-internal fun MainViewModel.selectCollectedLocation(locationId: Long) {
-    viewModelScope.launch {
-        val record = withContext(Dispatchers.IO) {
-            environmentDao.getCompleteLocationById(locationId)
-        }
-        if (record != null) {
-            pinnedLocationRecordId = locationId
-            val name = when {
-                record.location.remark.isNotBlank() -> record.location.remark
-                record.location.placeName.isNotBlank() -> record.location.placeName
-                else -> String.format(Locale.US, "(%.5f, %.5f)", record.location.lat, record.location.lng)
-            }
-            _uiState.update {
-                it.copy(
-                    latitudeInput = record.location.lat.toString(),
-                    longitudeInput = record.location.lng.toString(),
-                    selectedCollectionRouteId = null,
-                    mapUndo = null,
-                    pinnedCollectedLocationId = locationId,
-                    pinnedLocationName = name
-                )
-            }
-            evaluateMockCapabilitiesSuspend(record.location.lat, record.location.lng)
-        }
-    }
-}
-
 internal fun MainViewModel.clearPinnedCollectedLocation() {
+    collectedSelectionJob?.cancel()
+    collectedSelectionJob = null
     pinnedLocationRecordId = null
     _uiState.update {
         it.copy(

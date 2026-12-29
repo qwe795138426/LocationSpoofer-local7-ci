@@ -53,6 +53,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
+        if (!requiresMapConsent) {
+            startUi(savedInstanceState)
+            return
+        }
         val consent = getSharedPreferences("map_sdk_consent", MODE_PRIVATE)
         if (consent.getBoolean("accepted_v1", false)) {
             startUi(savedInstanceState)

@@ -31,10 +31,13 @@ pkg=com/vincenthzr/locationspoofer
     org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17 \
     -classpath "$out:$cp" -d "$out" \
     "$root/core-geo/src/main/kotlin/$pkg/utils/CoordinateUtils.kt" \
+    "$root/core-geo/src/main/kotlin/$pkg/utils/RoutePath.kt" \
     "$root/core-geo/src/main/kotlin/$pkg/mapless/ManualCoordinateSelection.kt" \
     "$root/core-geo/src/main/kotlin/$pkg/mapless/CoordinateSearch.kt" \
     "$root/core-data/src/main/java/$pkg/data/model/SavedLocation.kt" \
     "$root/app-ui/src/main/java/$pkg/viewmodel/MainViewModelSavedLocation.kt" \
+    "$root/app-ui/src/main/java/$pkg/viewmodel/MainViewModelCollectionRoutePoint.kt" \
+    "$root/app-ui/src/main/java/$pkg/viewmodel/MainViewModelCollectedSelection.kt" \
     "$root/app-ui/src/mapless/java/$pkg/viewmodel/MapProviderLocation.kt" \
     "$root/app-ui/src/mapless/java/$pkg/viewmodel/MapProviderRoad.kt" \
     "$root/app-ui/src/main/java/$pkg/data/model/MapSelection.kt" \
@@ -42,6 +45,9 @@ pkg=com/vincenthzr/locationspoofer
     "$root/app-ui/src/main/java/$pkg/viewmodel/MainViewModelManualCoordinate.kt" \
     "$root/app-ui/src/main/java/$pkg/ui/components/mapless/ManualCoordinateForMainViewModel.kt" \
     "$root/tools/mapless-phase2/fixtures/"*.kt \
-    "$root/tools/mapless-phase2/tests/ManualCoordinateContract.kt"
+    "$root/tools/mapless-phase2/tests/ManualCoordinateContract.kt" \
+    "$root/tools/mapless-phase2/tests/CollectedSelectionContract.kt"
 "$java_bin" -Xmx64m -cp "$out:$cp" com.vincenthzr.locationspoofer.viewmodel.ManualCoordinateContractKt
+"$java_bin" -Xmx64m -cp "$out:$cp" com.vincenthzr.locationspoofer.viewmodel.CollectedSelectionContractKt
 python3 "$root/tools/mapless-phase2/check-mapless-boundary.py"
+python3 "$root/tools/mapless-phase2/tests/test_ci_guards.py"

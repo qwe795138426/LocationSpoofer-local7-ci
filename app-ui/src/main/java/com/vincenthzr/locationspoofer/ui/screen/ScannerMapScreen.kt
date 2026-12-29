@@ -33,6 +33,7 @@ import com.vincenthzr.locationspoofer.ui.R
 import com.vincenthzr.locationspoofer.data.model.AppState
 import com.vincenthzr.locationspoofer.ui.components.AppMapController
 import com.vincenthzr.locationspoofer.ui.components.AppMapView
+import com.vincenthzr.locationspoofer.ui.components.supportsMapSurface
 import com.vincenthzr.locationspoofer.ui.components.MapTypeDialog
 import com.vincenthzr.locationspoofer.ui.theme.AccentBlue
 import com.vincenthzr.locationspoofer.ui.theme.AccentGreen
@@ -64,7 +65,7 @@ fun ScannerMapScreen(
 
     // 进入页面时主动尝试刷新一次真实 GPS 定位
     LaunchedEffect(Unit) {
-        viewModel.fetchCurrentLocation(context) { lat, lng ->
+        if (supportsMapSurface) viewModel.fetchCurrentLocation(context) { lat, lng ->
             mapController?.animateCamera(lat, lng, 16.5f)
         }
     }
@@ -244,7 +245,7 @@ fun ScannerMapScreen(
         }
 
         // 右侧悬浮功能按钮（地图图层切换）
-        Box(
+        if (supportsMapSurface) Box(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 16.dp)
@@ -273,7 +274,7 @@ fun ScannerMapScreen(
             }
         }
 
-        if (uiState.isDrawingCollectionRoute) {
+        if (supportsMapSurface && uiState.isDrawingCollectionRoute) {
             Icon(Icons.Rounded.MyLocation, contentDescription = stringResource(R.string.collection_route_center),
                 tint = AccentBlue, modifier = Modifier.align(Alignment.Center).size(32.dp))
         }

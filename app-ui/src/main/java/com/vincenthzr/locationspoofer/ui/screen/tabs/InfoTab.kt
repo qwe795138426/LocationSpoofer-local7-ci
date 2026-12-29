@@ -40,6 +40,7 @@ import com.vincenthzr.locationspoofer.ui.BuildConfig
 import com.vincenthzr.locationspoofer.ui.R
 import com.vincenthzr.locationspoofer.data.model.AppState
 import com.vincenthzr.locationspoofer.data.model.MapEngine
+import com.vincenthzr.locationspoofer.ui.components.supportsMapSurface
 import com.vincenthzr.locationspoofer.progress.AdaptationProgress
 import com.vincenthzr.locationspoofer.progress.AdaptationProgressSource
 import com.vincenthzr.locationspoofer.vendor.VendorProfile
@@ -207,14 +208,16 @@ fun InfoTab(
                             onClick = onNavigateToLanguage
                         )
                         SettingsEntryDivider()
-                        SettingsEntryRow(
-                            icon = Icons.Rounded.Map,
-                            tint = AccentGreen,
-                            title = stringResource(R.string.map_config),
-                            previewChip = currentEngineName,
-                            onClick = onNavigateToMapEngine
-                        )
-                        SettingsEntryDivider()
+                        if (supportsMapSurface) {
+                            SettingsEntryRow(
+                                icon = Icons.Rounded.Map,
+                                tint = AccentGreen,
+                                title = stringResource(R.string.map_config),
+                                previewChip = currentEngineName,
+                                onClick = onNavigateToMapEngine
+                            )
+                            SettingsEntryDivider()
+                        }
                         SettingsEntryRow(
                             icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
                             tint = AccentOrange,

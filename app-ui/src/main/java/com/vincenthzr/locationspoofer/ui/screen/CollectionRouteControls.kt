@@ -3,13 +3,15 @@ package com.vincenthzr.locationspoofer.ui.screen
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vincenthzr.locationspoofer.data.model.AppState
 import com.vincenthzr.locationspoofer.ui.R
 import com.vincenthzr.locationspoofer.ui.components.AppMapController
+import com.vincenthzr.locationspoofer.ui.components.supportsMapSurface
+import com.vincenthzr.locationspoofer.mapless.ManualCoordinateSelection
 import com.vincenthzr.locationspoofer.ui.theme.AccentGreen
 import com.vincenthzr.locationspoofer.viewmodel.*
 
@@ -17,6 +19,10 @@ import com.vincenthzr.locationspoofer.viewmodel.*
 fun CollectionRouteControls(viewModel: MainViewModel, state: AppState, map: AppMapController?, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val busy = state.isContinuousScanning || state.isStoppingCollection
+    var showCoordinateDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(state.isRouteCollection, state.isDrawingCollectionRoute, busy) {
+        if (!state.isRouteCollection || !state.isDrawingCollectionRoute || busy) showCoordinateDialog = false
+    }
     Surface(modifier = modifier.fillMaxWidth(0.92f), shape = RoundedCornerShape(20.dp), tonalElevation = 6.dp) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!busy) {
@@ -36,12 +42,21 @@ fun CollectionRouteControls(viewModel: MainViewModel, state: AppState, map: AppM
                             Text(stringResource(R.string.collection_route_undo))
                         }
                         Button(modifier = Modifier.weight(1f), onClick = {
-                            val lat = map?.cameraTargetLat
-                            val lng = map?.cameraTargetLng
-                            if (lat != null && lng != null && lat in -90.0..90.0 && lng in -180.0..180.0) {
-                                viewModel.addCollectionRoutePoint(lat, lng)
+                            if (!supportsMapSurface) {
+                                showCoordinateDialog = true
                             } else {
-                                android.widget.Toast.makeText(context, R.string.map_pick_invalid, android.widget.Toast.LENGTH_SHORT).show()
+                                val lat = map?.cameraTargetLat
+                                val lng = map?.cameraTargetLng
+                                if (lat != null && lng != null) {
+                                    when (viewModel.addCollectionRoutePoint(lat, lng)) {
+                                        CollectionPointResult.ADDED -> Unit
+                                        CollectionPointResult.TOO_CLOSE -> android.widget.Toast.makeText(context, R.string.mapless_collection_too_close, android.widget.Toast.LENGTH_SHORT).show()
+                                        CollectionPointResult.BUSY -> android.widget.Toast.makeText(context, R.string.map_pick_busy, android.widget.Toast.LENGTH_SHORT).show()
+                                        CollectionPointResult.INVALID -> android.widget.Toast.makeText(context, R.string.map_pick_invalid, android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                } else {
+                                    android.widget.Toast.makeText(context, R.string.map_pick_invalid, android.widget.Toast.LENGTH_SHORT).show()
+                                }
                             }
                         }) { Text(stringResource(R.string.collection_route_add_point)) }
                         TextButton(enabled = state.collectionRoutePoints.size >= 2, onClick = viewModel::finishCollectionRouteDrawing) {
@@ -74,4 +89,43 @@ fun CollectionRouteControls(viewModel: MainViewModel, state: AppState, map: AppM
             }
         }
     }
+    if (showCoordinateDialog && state.isRouteCollection && state.isDrawingCollectionRoute && !busy) {
+        CollectionCoordinateDialog(
+            onDismiss = { showCoordinateDialog = false },
+            onAdd = viewModel::addCollectionRoutePoint
+        )
+    }
+}
+
+@Composable
+private fun CollectionCoordinateDialog(onDismiss: () -> Unit, onAdd: (Double, Double) -> CollectionPointResult) {
+    var latitude by remember { mutableStateOf("") }
+    var longitude by remember { mutableStateOf("") }
+    var error by remember { mutableIntStateOf(0) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.manual_wgs84_entry)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = latitude, onValueChange = { latitude = it; error = 0 },
+                    label = { Text(stringResource(R.string.mapless_latitude_label)) }, singleLine = true)
+                OutlinedTextField(value = longitude, onValueChange = { longitude = it; error = 0 },
+                    label = { Text(stringResource(R.string.mapless_longitude_label)) }, singleLine = true)
+                if (error != 0) Text(stringResource(error), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val selected = ManualCoordinateSelection.parse(latitude, longitude)
+                if (selected == null) error = R.string.mapless_coordinates_invalid
+                else when (onAdd(selected.gcjLatitude, selected.gcjLongitude)) {
+                    CollectionPointResult.ADDED -> onDismiss()
+                    CollectionPointResult.TOO_CLOSE -> error = R.string.mapless_collection_too_close
+                    CollectionPointResult.BUSY -> error = R.string.map_pick_busy
+                    CollectionPointResult.INVALID -> error = R.string.mapless_coordinates_invalid
+                }
+            }) { Text(stringResource(R.string.collection_route_add_point)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } }
+    )
 }

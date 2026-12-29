@@ -31,6 +31,7 @@ import com.vincenthzr.locationspoofer.ui.R
 import com.vincenthzr.locationspoofer.data.db.CompleteLocation
 import com.vincenthzr.locationspoofer.ui.components.AppMapController
 import com.vincenthzr.locationspoofer.ui.components.AppMapView
+import com.vincenthzr.locationspoofer.ui.components.supportsMapSurface
 import com.vincenthzr.locationspoofer.ui.screen.managedata.ModernEditDataDialog
 import com.vincenthzr.locationspoofer.ui.screen.managedata.SwipeableDataListItem
 import com.vincenthzr.locationspoofer.ui.theme.AccentBlue
@@ -251,7 +252,7 @@ fun ManageDataScreen(
                 }
             } else {
                 // 地图概览卡片
-                Box(
+                if (supportsMapSurface) Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(0.36f)
@@ -309,7 +310,7 @@ fun ManageDataScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(0.64f)
+                        .weight(if (supportsMapSurface) 0.64f else 1f)
                 ) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
@@ -336,12 +337,17 @@ fun ManageDataScreen(
                                 isFavorited = favoritedLocationIds.contains(item.location.id) ||
                                     favoritedCoordsFallback.contains(item.location.lat to item.location.lng),
                                 onClick = {
-                                    viewModel.selectCollectedLocation(item.location.id)
-                                    mapController?.animateCamera(
-                                        item.location.lat,
-                                        item.location.lng,
-                                        17f
-                                    )
+                                    viewModel.selectCollectedLocation(item.location.id) { accepted ->
+                                        if (accepted) {
+                                            val selected = viewModel.uiState.value
+                                            val lat = selected.latitudeInput.toDoubleOrNull()
+                                            val lng = selected.longitudeInput.toDoubleOrNull()
+                                            if (lat != null && lng != null) mapController?.animateCamera(lat, lng, 17f)
+                                            if (!supportsMapSurface) Toast.makeText(context, R.string.mapless_collected_selected, Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, R.string.mapless_collected_not_selected, Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
                                 },
                                 onEdit = { editingItem = item },
                                 onDelete = { itemToDelete = item },
@@ -410,7 +416,9 @@ fun ManageDataScreen(
                 // 坐标可能被改了，同步一下这条记录对应的收藏（如果有），
                 // 不然收藏会因为坐标变了而找不到关联、变成孤儿数据。
                 viewModel.syncFavoriteCoordinateIfExists(currentItem.location.id, lat, lng)
-                viewModel.selectCollectedLocation(currentItem.location.id)
+                viewModel.selectCollectedLocation(currentItem.location.id) { accepted ->
+                    if (!accepted) Toast.makeText(context, R.string.mapless_collected_not_selected, Toast.LENGTH_SHORT).show()
+                }
                 editingItem = null
             },
             onSaveWifi = { bssid, ssid, frequency, level, capabilities, vendor, isConnected, isDesignated ->

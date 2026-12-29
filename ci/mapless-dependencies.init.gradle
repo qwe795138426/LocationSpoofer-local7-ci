@@ -1,0 +1,71 @@
+// Dependency-boundary inspection only; this script does not change toolchains or repositories.
+import java.security.MessageDigest
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentSelector
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+
+gradle.projectsEvaluated {
+    def host = gradle.rootProject.project(':app-mapless')
+    host.tasks.register('verifyMaplessDependencies') {
+        group = 'verification'
+        description = 'Resolve both mapless release schemes, reject map SDKs, and verify OkHttp.'
+        doLast {
+            def configurations = [
+                'globalReleaseCompileClasspath', 'globalReleaseRuntimeClasspath',
+                'scopedReleaseCompileClasspath', 'scopedReleaseRuntimeClasspath'
+            ]
+            def expectedSha = '86706f20171c58167b4acca46a66a4039d6b7927543b5ed944b7311c3cb52de0'
+            configurations.each { name ->
+                def cfg = host.configurations.getByName(name)
+                def graph = cfg.incoming.resolutionResult
+                def unresolved = graph.allDependencies.findAll { it instanceof UnresolvedDependencyResult }
+                if (!unresolved.isEmpty()) throw new GradleException("${name}: unresolved dependencies: ${unresolved*.attempted}")
+                def root = graph.rootComponent.get()
+                def uiEdges = root.dependencies.findAll {
+                    it instanceof ResolvedDependencyResult && it.requested instanceof ProjectComponentSelector && it.requested.projectPath == ':app-ui'
+                }
+                if (uiEdges.size() != 1) throw new GradleException("${name}: expected one app-ui dependency")
+                def attrs = uiEdges[0].resolvedVariant.attributes
+                def surfaceKey = attrs.keySet().find { it.name == 'com.android.build.api.attributes.ProductFlavor:mapSurface' }
+                def schemeKey = attrs.keySet().find { it.name == 'com.android.build.api.attributes.ProductFlavor:scheme' }
+                def expectedScheme = name.startsWith('global') ? 'global' : 'scoped'
+                if (surfaceKey == null || attrs.getAttribute(surfaceKey) != 'mapless' ||
+                    schemeKey == null || attrs.getAttribute(schemeKey) != expectedScheme) {
+                    throw new GradleException("${name}: incorrect app-ui surface or scheme: ${attrs}")
+                }
+                def modules = graph.allComponents.collect { it.id }.findAll { it instanceof ModuleComponentIdentifier }
+                def forbidden = modules.findAll { id ->
+                    id.group == 'com.amap' || id.group.startsWith('com.amap.') ||
+                    id.group == 'com.baidu' || id.group.startsWith('com.baidu.') ||
+                    id.group.startsWith('com.google.maps.android') ||
+                    id.group.startsWith('com.google.android.libraries.maps') ||
+                    id.group.startsWith('com.google.android.libraries.places') ||
+                    (id.group == 'com.google.android.gms' && id.module in ['play-services-maps', 'play-services-location', 'play-services-places'])
+                }
+                if (!forbidden.isEmpty()) throw new GradleException("${name}: prohibited SDKs: ${forbidden}")
+                def okhttp = modules.findAll { it.group == 'com.squareup.okhttp3' && it.module == 'okhttp' }*.version.toSet()
+                if ((name.endsWith('RuntimeClasspath') && okhttp != ['4.12.1'].toSet()) ||
+                    (!okhttp.isEmpty() && okhttp != ['4.12.1'].toSet()))
+                    throw new GradleException("${name}: unexpected OkHttp versions ${okhttp}")
+                println("PASS ${name}: app-ui ${expectedScheme}/mapless, no blocked map SDK modules, OkHttp ${okhttp}")
+            }
+            def cfg = host.configurations.getByName('globalReleaseRuntimeClasspath')
+            def artifacts = cfg.incoming.artifactView {
+                componentFilter { id ->
+                    id instanceof ModuleComponentIdentifier && id.group == 'com.squareup.okhttp3' && id.module == 'okhttp' && id.version == '4.12.1'
+                }
+            }.artifacts.artifacts
+            if (artifacts.size() != 1) throw new GradleException("Expected one resolved OkHttp artifact, got ${artifacts.size()}")
+            def digest = MessageDigest.getInstance('SHA-256')
+            artifacts[0].file.withInputStream { input ->
+                byte[] buffer = new byte[32768]
+                int n
+                while ((n = input.read(buffer)) != -1) digest.update(buffer, 0, n)
+            }
+            def actual = digest.digest().collect { String.format('%02x', it & 0xff) }.join()
+            if (actual != expectedSha) throw new GradleException('Resolved OkHttp JAR SHA-256 mismatch')
+            println('PASS globalReleaseRuntimeClasspath: resolved OkHttp JAR SHA-256')
+        }
+    }
+}
