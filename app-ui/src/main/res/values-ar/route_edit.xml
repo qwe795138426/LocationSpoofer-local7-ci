@@ -1,0 +1,4 @@
+<resources>
+    <string name="reverse_waypoints">عكس الاتجاه</string>
+    <string name="remove_last_waypoint">إزالة آخر نقطة في المسار</string>
+</resources>

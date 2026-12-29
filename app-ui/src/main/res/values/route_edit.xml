@@ -1,0 +1,4 @@
+<resources>
+    <string name="reverse_waypoints">Reverse</string>
+    <string name="remove_last_waypoint">Remove last waypoint</string>
+</resources>

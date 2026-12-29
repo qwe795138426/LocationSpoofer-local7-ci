@@ -1,0 +1,4 @@
+<resources>
+    <string name="reverse_waypoints">反转</string>
+    <string name="remove_last_waypoint">移除末尾路点</string>
+</resources>
