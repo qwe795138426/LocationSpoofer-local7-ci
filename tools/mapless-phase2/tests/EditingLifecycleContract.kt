@@ -81,9 +81,38 @@ fun main() = runBlocking {
             val job = launch(start = CoroutineStart.UNDISPATCHED) {
                 pending.submit("not committed") { _, _ -> started.complete(Unit); awaitCancellation() }
             }
-            started.await(); job.cancelAndJoin()
+            started.await()
+            var overlappingWrite = false
+            pending.submit("duplicate") { _, _ -> overlappingWrite = true }
+            check(!overlappingWrite && pending.state.value == RouteSaveStatus.SAVING)
+            job.cancelAndJoin()
             check(pending.state.value == RouteSaveStatus.EDITING)
             check(SavedRouteJson.decode(Files.readString(path)).size == 2)
+
+            val retry = RouteSave(listOf(RoutePoint(5.0, 6.0)))
+            retry.submit("failed") { _, _ -> throw IllegalStateException("synthetic failure") }
+            check(retry.state.value == RouteSaveStatus.FAILED)
+            retry.submit("retry") { _, _ -> }
+            check(retry.state.value == RouteSaveStatus.SAVED)
+
+            // An insert which returned normally has committed, even if its coroutine
+            // was cancelled immediately after that write. Avoid reporting an editable
+            // draft that would permit a duplicate insert.
+            val completed = RouteSave(listOf(RoutePoint(9.0, 10.0)))
+            var writes = 0
+            val cancelledAfterWrite = launch(start = CoroutineStart.UNDISPATCHED) {
+                completed.submit("committed") { _, draft ->
+                    Files.writeString(path, SavedRouteJson.encode(draft))
+                    writes++
+                    currentCoroutineContext().cancel()
+                }
+            }
+            cancelledAfterWrite.join()
+            check(cancelledAfterWrite.isCancelled && writes == 1)
+            check(SavedRouteJson.decode(Files.readString(path)) == listOf(RoutePoint(9.0, 10.0)))
+            check(completed.state.value == RouteSaveStatus.SAVED)
+            completed.submit("duplicate") { _, _ -> writes++ }
+            check(writes == 1)
         } finally { Files.deleteIfExists(path) }
     }
     println("PASS: synthetic coordinate edit, search generation/exit, metadata commit ordering and route JSON save/reopen/cancel")

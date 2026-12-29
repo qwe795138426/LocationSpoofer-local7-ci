@@ -36,7 +36,10 @@ pkg=com/vincenthzr/locationspoofer
     "$root/core-geo/src/main/kotlin/$pkg/mapless/CollectedCoordinateEdit.kt" \
     "$root/core-geo/src/main/kotlin/$pkg/mapless/SearchRequestGate.kt" \
     "$root/core-data/src/main/java/$pkg/data/model/SavedRouteJson.kt" \
+    "$root/core-data/src/main/java/$pkg/data/model/SavedRoute.kt" \
+    "$root/app-ui/src/main/java/$pkg/data/model/RouteLoad.kt" \
     "$root/app-ui/src/main/java/$pkg/data/model/RouteSave.kt" \
+    "$root/app-ui/src/main/java/$pkg/data/model/RouteTiming.kt" \
     "$root/app-ui/src/main/java/$pkg/data/model/RecordEditSelection.kt" \
     "$root/app-ui/src/main/java/$pkg/viewmodel/ManageDataMetadataSave.kt" \
     "$root/core-geo/src/main/kotlin/$pkg/mapless/CoordinateSearch.kt" \
@@ -54,10 +57,12 @@ pkg=com/vincenthzr/locationspoofer
     "$root/tools/mapless-phase2/fixtures/"*.kt \
     "$root/tools/mapless-phase2/tests/ManualCoordinateContract.kt" \
     "$root/tools/mapless-phase2/tests/CollectedSelectionContract.kt" \
-    "$root/tools/mapless-phase2/tests/EditingLifecycleContract.kt"
+    "$root/tools/mapless-phase2/tests/EditingLifecycleContract.kt" \
+    "$root/tools/mapless-phase2/tests/RouteConfigurationContract.kt"
 "$java_bin" -Xmx64m -cp "$out:$cp" com.vincenthzr.locationspoofer.viewmodel.ManualCoordinateContractKt
 "$java_bin" -Xmx64m -cp "$out:$cp" com.vincenthzr.locationspoofer.viewmodel.CollectedSelectionContractKt
 "$java_bin" -Xmx64m -cp "$out:$cp" com.vincenthzr.locationspoofer.viewmodel.EditingLifecycleContractKt
+"$java_bin" -Xmx64m -cp "$out:$cp" com.vincenthzr.locationspoofer.data.model.RouteConfigurationContractKt
 python3 "$root/tools/mapless-phase2/check-mapless-boundary.py"
 python3 "$root/tools/mapless-phase2/tests/test_ci_guards.py"
 python3 "$root/tools/mapless-phase2/tests/test_record_sql.py"

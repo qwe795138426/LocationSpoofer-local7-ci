@@ -2,10 +2,16 @@ package com.vincenthzr.locationspoofer.data.model
 
 enum class FixedAction { IDLE, STARTING, UNCONFIRMED, STOPPING }
 enum class WifiLoadStatus { IDLE, LOADING, DONE }
+enum class RoutePlanStage { SELECTING, READY }
 
 data class AppState(
     val isInitializing: Boolean = false,
     val routeInProgress: Boolean = false,
+    val routePoints: List<RoutePoint> = emptyList(),
+    val routePlanStage: RoutePlanStage = RoutePlanStage.SELECTING,
+    val savedRoutes: List<SavedRoute> = emptyList(),
+    val useRealRoute: Boolean = false,
+    val roadPlan: Any? = null,
     val fixedAction: FixedAction = FixedAction.IDLE,
     val isContinuousScanning: Boolean = false,
     val isStoppingCollection: Boolean = false,

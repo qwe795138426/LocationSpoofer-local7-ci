@@ -21,7 +21,8 @@ internal class RouteSave(points: List<RoutePoint>) {
         try {
             currentCoroutineContext().ensureActive()
             insert(name, points)
-            currentCoroutineContext().ensureActive()
+            // A normally returned insert has committed; a later cancellation
+            // must not reopen the draft and allow the same route to be inserted twice.
             status.value = RouteSaveStatus.SAVED
         } catch (e: CancellationException) {
             status.value = before
