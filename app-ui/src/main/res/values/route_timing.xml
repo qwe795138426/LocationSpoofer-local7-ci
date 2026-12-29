@@ -1,0 +1,11 @@
+<resources>
+    <string name="draft_meters">%1$.0f m</string>
+    <string name="draft_km">%1$.2f km</string>
+    <string name="draft_summary">Draft · %1$s · ≈ %2$s\n%4$s · Planned stops: %3$.2f s (estimate only)</string>
+    <string name="draft_speed">%1$.1f m/s</string>
+    <string name="edit_wait">Edit stops</string>
+    <string name="draft_point_number">Waypoint (1–%1$d)</string>
+    <string name="draft_wait_seconds">Planned wait in seconds (0 = none)</string>
+    <string name="draft_wait_hint">Use the original waypoint number, even if some labels are hidden. Planned waits count toward the estimate and are saved with the route. They do not pause playback.</string>
+    <string name="draft_estimate_hint">The one-way estimate uses the draft waypoints, selected speed and planned waits. It is not a live ETA. This version does not pause at waypoints for the planned waits.</string>
+</resources>

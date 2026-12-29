@@ -1,0 +1,11 @@
+<resources>
+    <string name="draft_meters">%1$.0f م</string>
+    <string name="draft_km">%1$.2f كم</string>
+    <string name="draft_summary">المسودة · %1$s · نحو %2$s\n%4$s · التوقف المخطط: %3$.2f ث (للتقدير فقط)</string>
+    <string name="draft_speed">%1$.1f م/ث</string>
+    <string name="edit_wait">تعديل التوقف</string>
+    <string name="draft_point_number">رقم النقطة (1–%1$d)</string>
+    <string name="draft_wait_seconds">التوقف المخطط بالثواني (0 بلا توقف)</string>
+    <string name="draft_wait_hint">استخدم رقم النقطة الأصلي حتى لو أخفت الخريطة بعض الأرقام. تدخل فترات التوقف المخططة في التقدير وتُحفظ مع المسار، ولا تؤدي إلى توقف التشغيل.</string>
+    <string name="draft_estimate_hint">يعتمد تقدير الرحلة في اتجاه واحد على نقاط المسودة والسرعة المحددة وفترات التوقف المخططة. لا يمثّل وقت وصول فعليًا، ولا ينفّذ هذا الإصدار التوقفات المخططة عند النقاط.</string>
+</resources>
