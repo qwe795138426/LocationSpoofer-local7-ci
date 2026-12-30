@@ -1,10 +1,7 @@
 package com.vincenthzr.locationspoofer.ui.screen
 
 import android.Manifest
-import android.content.Intent
 import android.net.Uri
-import android.os.Build
-import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,7 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import com.vincenthzr.locationspoofer.ui.R
 import com.vincenthzr.locationspoofer.data.model.AppState
 import com.vincenthzr.locationspoofer.data.model.ImportExportSelection
@@ -43,15 +39,6 @@ import com.vincenthzr.locationspoofer.viewmodel.MainViewModel
 import com.vincenthzr.locationspoofer.viewmodel.exportEnvironmentData
 import com.vincenthzr.locationspoofer.viewmodel.toggleContinuousScanning
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-
-private val REQUIRED_PERMISSIONS: List<String>
-    get() = buildList {
-        add(Manifest.permission.ACCESS_FINE_LOCATION)
-        add(Manifest.permission.READ_PHONE_STATE)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            add(Manifest.permission.BLUETOOTH_SCAN)
-        }
-    }
 
 /**
  * 没有 root 时的落地页：主功能（虚拟定位注入）用不了，但环境数据采集
@@ -66,20 +53,6 @@ fun DataCollectionAssistScreen(
     isDark: Boolean
 ) {
     val context = LocalContext.current
-
-    var missingPermissions by remember {
-        mutableStateOf(REQUIRED_PERMISSIONS.filter {
-            ContextCompat.checkSelfPermission(context, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        })
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) {
-        missingPermissions = REQUIRED_PERMISSIONS.filter {
-            ContextCompat.checkSelfPermission(context, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        }
-    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -163,47 +136,12 @@ fun DataCollectionAssistScreen(
                 )
             }
 
-            // 权限缺失提示
-            if (missingPermissions.isNotEmpty()) {
-                MiuixCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 18.dp,
-                    insideMargin = PaddingValues(16.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.data_collection_permission_missing),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Button(
-                        onClick = {
-                            val activity = context as? androidx.activity.ComponentActivity
-                            val stillHidden = missingPermissions.any {
-                                activity != null && !activity.shouldShowRequestPermissionRationale(it)
-                            }
-                            if (stillHidden) {
-                                try {
-                                    context.startActivity(
-                                        Intent(
-                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                            Uri.parse("package:${context.packageName}")
-                                        )
-                                    )
-                                } catch (_: Exception) {
-                                }
-                            } else {
-                                permissionLauncher.launch(missingPermissions.toTypedArray())
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentOrange)
-                    ) {
-                        Text(stringResource(R.string.go_to_settings), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+            PermissionButton(
+                R.string.collection_location_permission,
+                listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            )
+            if (!uiState.isContinuousScanning && !uiState.isStoppingCollection) {
+                BluetoothPermissionButton()
             }
 
             // 采集状态与操作卡

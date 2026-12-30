@@ -73,6 +73,7 @@ fun CollectionRouteControls(viewModel: MainViewModel, state: AppState, map: AppM
                 }
             }
             if (!state.isRouteCollection || !state.isDrawingCollectionRoute) {
+                if (!busy) BluetoothPermissionButton()
                 Button(
                     enabled = !state.isStoppingCollection,
                     onClick = viewModel::toggleContinuousScanning,

@@ -1,6 +1,9 @@
 package com.vincenthzr.locationspoofer.ui.screen.settings
 
+import android.Manifest
+import android.os.Build
 import android.widget.Toast
+import com.vincenthzr.locationspoofer.ui.screen.PermissionButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -115,6 +118,9 @@ fun BackgroundKeepAliveScreen(
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        PermissionButton(R.string.service_notifications_permission, listOf(Manifest.permission.POST_NOTIFICATIONS))
+                    }
                     MiuixCard(
                         modifier = Modifier.fillMaxWidth(),
                         cornerRadius = 18.dp,

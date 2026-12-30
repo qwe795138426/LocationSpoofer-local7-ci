@@ -183,7 +183,10 @@
     <string name="copy_diagnostic_info">Copy diagnostic info</string>
     <string name="data_collection_assist_intro">Without root, the main spoofing features are unavailable — but you can still help collect real Wi-Fi/cell signal data at this location. Export it when done and share the file for import on another device.</string>
     <string name="data_collection_assist_hint">Stay at the target location, tap Start, and wait at least 10 seconds to ensure a scan completes. You can move to other spots and repeat Start/Stop. Tap Export when finished.</string>
-    <string name="data_collection_permission_missing">Location/phone/Bluetooth permissions are required to collect data.</string>
+    <string name="collection_location_permission">Request location for collection</string>
+    <string name="collection_bluetooth_permission">Allow nearby Bluetooth devices for collection</string>
+    <string name="service_notifications_permission">Show service notifications</string>
+    <string name="permission_open_settings">%1$s · Open settings</string>
     <string name="lsposed_not_active">LSPosed Module Not Active</string>
     <string name="lsposed_message">Please enable this module in LSPosed Manager,\nselect the target apps, and restart them.</string>
     <string name="initializing_env">Initializing environment...</string>

@@ -362,6 +362,10 @@
     <string name="ignore_battery_optimizations_title">تشغيل غير مقيد في الخلفية (تجاهل تحسين البطارية)</string>
     <string name="ignore_battery_optimizations_desc">يمنع النظام من تجميد عملية المحاكاة عند قفل الشاشة أو تبديل التطبيقات</string>
     <string name="go_to_settings">الانتقال إلى الإعدادات</string>
+    <string name="collection_location_permission">طلب إذن الموقع لجمع البيانات</string>
+    <string name="collection_bluetooth_permission">السماح بجمع معلومات أجهزة بلوتوث القريبة</string>
+    <string name="service_notifications_permission">عرض إشعارات الخدمة</string>
+    <string name="permission_open_settings">%1$s · فتح الإعدادات</string>
     <string name="app_info_settings_title">إعدادات التطبيق في النظام (الأذونات والتشغيل التلقائي)</string>
     <string name="app_info_settings_desc">يُوصى بتمكين التشغيل التلقائي وضبط توفير البطارية إلى غير مقيد</string>
     <string name="env_datasource_tokens_title">رموز مصادر بيانات البيئة</string>

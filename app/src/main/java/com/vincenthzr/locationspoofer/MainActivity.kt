@@ -144,21 +144,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun checkAndRequestPermissions() {
-        val permissions = mutableListOf(
+        // Optional permissions belong to their own user actions, not editor startup.
+        val permissions = listOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION,
-            Manifest.permission.READ_PHONE_STATE
+            Manifest.permission.ACCESS_COARSE_LOCATION
         )
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            permissions.add(Manifest.permission.BLUETOOTH_SCAN)
-            permissions.add(Manifest.permission.BLUETOOTH_CONNECT)
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-
         val notGranted = permissions.filter {
             checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
         }
@@ -185,8 +175,15 @@ class MainActivity : ComponentActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 100) {
-            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
-            if (granted) checkBackgroundLocation()
+            if (permissions.isEmpty() || permissions.size != grantResults.size) return
+            val foreground = setOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (permissions.distinct().size != permissions.size) return
+            val granted = permissions.indices.all { i ->
+                permissions[i] in foreground && grantResults[i] == PackageManager.PERMISSION_GRANTED
+            }
+            if (granted && foreground.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
+                checkBackgroundLocation()
+            }
         }
     }
 }
