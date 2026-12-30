@@ -44,9 +44,67 @@ private suspend fun checkSaveHistory() {
     check(request.state.value == RouteSaveStatus.FAILED && request.points == points)
 }
 
+private fun checkWaitRecovery() {
+    val points = List(12) { i -> RoutePoint(0.0, i / 1000.0, if (i == 1) 15.0 else i.toDouble()) }
+    val state = AppState(routePoints = points)
+    val draft = RouteWaitDraft(points)
+    draft.updateNumber("2")
+    draft.updateValue("12.5", 1)
+    for (invalid in listOf("", "0", "99", "x")) {
+        draft.updateNumber(invalid)
+        draft.updateValue("stale", 1)
+        check(draft.index == null && draft.value.value.isEmpty())
+        draft.confirm(1, 12.5) { _, _ -> error("invalid target applied") }
+        draft.updateNumber("02")
+        check(draft.index == 1 && draft.value.value == "12.5")
+    }
+    // Changing the target must not carry over the old value or a late text callback.
+    draft.updateNumber("12")
+    draft.updateValue("late", 1)
+    check(draft.value.value == "11")
+    draft.updateValue("2,50", 11)
+    draft.updateNumber("")
+    val owner = kotlinx.coroutines.flow.MutableStateFlow<RouteWaitDraft?>(draft)
+    val restored = requireNotNull(owner.value)
+    restored.updateNumber("1")
+    check(restored.value.value == "0")
+    restored.updateNumber("12")
+    check(restored.value.value == "2,50")
+    restored.updateNumber("2")
+    check(restored.value.value == "15") // editing point 12 replaced the single pending input
+    restored.confirm(11, 2.5) { _, _ -> error("previous target applied") }
+    for (invalid in listOf("", "2..5")) {
+        restored.updateValue(invalid, 1)
+        restored.updateNumber("")
+        restored.updateNumber("2")
+        check(restored.value.value == invalid)
+        restored.confirm(1, 15.0) { _, _ -> error("stored value silently applied") }
+    }
+    restored.updateValue("12.5", 1)
+    restored.updateNumber("")
+    check(owner.compareAndSet(restored, null)) // cancel during an incomplete number
+    val reopened = RouteWaitDraft(points)
+    owner.value = reopened
+    reopened.updateNumber("2")
+    check(reopened.value.value == "15" && !owner.compareAndSet(restored, null))
+    reopened.updateValue("12.5", 1)
+    reopened.updateNumber("")
+    reopened.updateNumber("2")
+    val reversed = state.reverseWaypoints(points)
+    check(reversed.routePoints == points.reversed())
+    var applied = state
+    reopened.confirm(1, 12.5) { index, seconds ->
+        check(reversed.editWait(reopened.points, index, seconds) === reversed)
+        applied = state.editWait(reopened.points, index, seconds)
+    }
+    check(applied.routePoints == points.toMutableList().apply { set(1, points[1].copy(waitSec = 12.5)) })
+    check(points[1].waitSec == 15.0)
+}
+
 /** Actual route timing and wait edits, with synthetic coordinates and fake AppState. */
 fun main() = runBlocking {
     checkSaveHistory()
+    checkWaitRecovery()
     val points = listOf(RoutePoint(0.0, 0.0, 2.5), RoutePoint(0.0, 0.001, 15.0))
     val timing = requireNotNull(measureDraft(points))
     check(timing.meters > 100.0 && timing.meters < 120.0 && timing.waitSeconds == 17.5)

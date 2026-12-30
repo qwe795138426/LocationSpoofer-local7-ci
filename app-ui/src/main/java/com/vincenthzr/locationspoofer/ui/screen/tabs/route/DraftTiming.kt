@@ -2,13 +2,17 @@ package com.vincenthzr.locationspoofer.ui.screen.tabs.route
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.vincenthzr.locationspoofer.data.model.*
@@ -49,6 +53,7 @@ internal fun WaitEditor(draft: RouteWaitDraft, onDismiss: () -> Unit, onApply: (
     val value by draft.value.collectAsState()
     val index = number.toIntOrNull()?.takeIf { it in 1..points.size }?.minus(1)
     val seconds = parseWaitSeconds(value)
+    val waitFocus = remember(draft) { FocusRequester() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.edit_wait)) },
@@ -57,11 +62,16 @@ internal fun WaitEditor(draft: RouteWaitDraft, onDismiss: () -> Unit, onApply: (
                 Text(stringResource(R.string.draft_wait_hint), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(value = number, onValueChange = draft::updateNumber, singleLine = true,
                     isError = index == null, label = { Text(stringResource(R.string.draft_point_number, points.size)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                OutlinedTextField(value = value, onValueChange = draft::updateValue, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = {
+                        if (index != null && draft.index == index) waitFocus.requestFocus()
+                    }))
+                OutlinedTextField(value = value, onValueChange = { draft.updateValue(it, index) }, singleLine = true,
+                    modifier = Modifier.focusRequester(waitFocus),
                     enabled = index != null, isError = index != null && seconds == null,
                     label = { Text(stringResource(R.string.draft_wait_seconds)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    // Done hides the keyboard; only the explicit confirmation below applies the wait.
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done))
             }
         },
         confirmButton = {

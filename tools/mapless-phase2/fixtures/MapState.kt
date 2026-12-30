@@ -2,7 +2,7 @@ package com.vincenthzr.locationspoofer.data.model
 
 enum class FixedAction { IDLE, STARTING, UNCONFIRMED, STOPPING }
 enum class WifiLoadStatus { IDLE, LOADING, DONE }
-enum class RoutePlanStage { SELECTING, READY }
+enum class RoutePlanStage { IDLE, SELECTING, READY }
 
 data class AppState(
     val isInitializing: Boolean = false,

@@ -6,6 +6,6 @@
     <string name="edit_wait">编辑停留</string>
     <string name="draft_point_number">路点编号（1–%1$d）</string>
     <string name="draft_wait_seconds">计划停留秒数（0 表示不计）</string>
-    <string name="draft_wait_hint">按原始路点编号编辑，地图可能省略部分编号。计划停留会计入草稿估算并随路线收藏，运行时不会按此设置停留。</string>
+    <string name="draft_wait_hint">按原始路点编号编辑，部分编号可能未显示。只暂存最近一次输入的停留值。确认只改当前路点，取消则放弃本次编辑。计划停留会计入草稿估算并随路线收藏，运行时不会按此设置停留。</string>
     <string name="draft_estimate_hint">单程估算按草稿路点、所选速度和计划停留计算，不是实际到达时间。当前版本运行时不会按路点执行计划停留。</string>
 </resources>

@@ -40,6 +40,7 @@ pkg=com/vincenthzr/locationspoofer
     "$root/app-ui/src/main/java/$pkg/data/model/RouteLoad.kt" \
     "$root/app-ui/src/main/java/$pkg/data/model/RouteSave.kt" \
     "$root/app-ui/src/main/java/$pkg/data/model/RouteTiming.kt" \
+    "$root/app-ui/src/main/java/$pkg/data/model/RouteEdit.kt" \
     "$root/app-ui/src/main/java/$pkg/data/model/RecordEditSelection.kt" \
     "$root/app-ui/src/main/java/$pkg/viewmodel/ManageDataMetadataSave.kt" \
     "$root/core-geo/src/main/kotlin/$pkg/mapless/CoordinateSearch.kt" \

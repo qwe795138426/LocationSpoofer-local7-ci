@@ -56,6 +56,8 @@ internal fun parseWaitSeconds(text: String): Double? {
 internal class RouteWaitDraft(val points: List<RoutePoint>) {
     private val pointNumber = MutableStateFlow(points.size.toString())
     private val waitValue = MutableStateFlow(points.lastOrNull()?.let { waitText(it.waitSec) }.orEmpty())
+    // Only editing seconds replaces this input. A valid number can be a prefix of another (1 → 12).
+    private var pending: Pair<Int, String>? = null
     val number = pointNumber.asStateFlow()
     val value = waitValue.asStateFlow()
 
@@ -68,13 +70,16 @@ internal class RouteWaitDraft(val points: List<RoutePoint>) {
     }
 
     fun updateNumber(text: String) {
-        val previous = index
         pointNumber.value = text
-        if (index != previous) waitValue.value = index?.let { waitText(points[it].waitSec) }.orEmpty()
+        waitValue.value = index?.let { target ->
+            pending?.takeIf { it.first == target }?.second ?: waitText(points[target].waitSec)
+        }.orEmpty()
     }
 
-    fun updateValue(text: String) {
-        if (index != null) waitValue.value = text
+    fun updateValue(text: String, displayedIndex: Int? = index) {
+        if (displayedIndex == null || displayedIndex != index) return
+        pending = displayedIndex to text
+        waitValue.value = text
     }
 }
 
