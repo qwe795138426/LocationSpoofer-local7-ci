@@ -84,7 +84,6 @@ fun VendorSchemeScreen(
         }
     }
     LaunchedEffect(Unit) {
-        refresh()
         refreshHookStatus()
     }
 

@@ -54,19 +54,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         if (!requiresMapConsent) {
-            startUi(savedInstanceState)
+            startUi()
             return
         }
         val consent = getSharedPreferences("map_sdk_consent", MODE_PRIVATE)
         if (consent.getBoolean("accepted_v1", false)) {
-            startUi(savedInstanceState)
+            startUi()
         } else {
             android.app.AlertDialog.Builder(this)
                 .setTitle(R.string.map_consent_title)
                 .setMessage(R.string.map_consent_message)
                 .setPositiveButton(R.string.map_consent_accept) { _, _ ->
                     consent.edit().putBoolean("accepted_v1", true).apply()
-                    startUi(savedInstanceState)
+                    startUi()
                 }
                 .setNegativeButton(android.R.string.cancel) { _, _ -> finish() }
                 .setOnCancelListener { finish() }
@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun startUi(savedInstanceState: Bundle?) {
+    private fun startUi() {
         (application as LocationApp).initializeMapsAfterConsent()
         // 仅在初始启动或语言变更后同步系统 Locale
         // AppCompatDelegate.setApplicationLocales 会自动处理持久化
@@ -86,8 +86,7 @@ class MainActivity : ComponentActivity() {
             )
         }
 
-        // 语言切换、旋转等导致的重建不重复跳转授权页，只在冷启动时检查一次
-        overlayPromptHandled = savedInstanceState != null
+        // 悬浮窗和电池优化设置仅由用户主动进入相应功能时打开。
         checkAndRequestPermissions()
 
         setContent {
@@ -168,30 +167,6 @@ class MainActivity : ComponentActivity() {
             requestPermissions(notGranted.toTypedArray(), 100)
         } else {
             checkBackgroundLocation()
-            requestOverlayPermissionIfNeeded()
-            requestIgnoreBatteryOptimizations()
-        }
-    }
-
-    private var overlayPromptHandled = false
-
-    /** 悬浮摇杆需要"显示在其他应用上层"权限：启动时检查，没有就直接跳到系统授权页 */
-    private fun requestOverlayPermissionIfNeeded() {
-        if (overlayPromptHandled || android.provider.Settings.canDrawOverlays(this)) return
-        overlayPromptHandled = true
-        android.widget.Toast.makeText(
-            this,
-            getString(com.vincenthzr.locationspoofer.ui.R.string.overlay_permission_on_launch),
-            android.widget.Toast.LENGTH_LONG
-        ).show()
-        try {
-            startActivity(
-                android.content.Intent(
-                    android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    android.net.Uri.parse("package:$packageName")
-                )
-            )
-        } catch (_: Exception) {
         }
     }
 
@@ -199,25 +174,6 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             if (checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 101)
-            }
-        }
-    }
-
-    private fun requestIgnoreBatteryOptimizations() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val powerManager = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager ?: return
-            if (!powerManager.isIgnoringBatteryOptimizations(packageName)) {
-                try {
-                    val intent = android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                        data = android.net.Uri.parse("package:$packageName")
-                    }
-                    startActivity(intent)
-                } catch (_: Exception) {
-                    try {
-                        val intent = android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                        startActivity(intent)
-                    } catch (_: Exception) {}
-                }
             }
         }
     }
@@ -231,9 +187,6 @@ class MainActivity : ComponentActivity() {
         if (requestCode == 100) {
             val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
             if (granted) checkBackgroundLocation()
-            // 悬浮窗权限与运行时权限无关，被拒绝时也照样检查
-            requestOverlayPermissionIfNeeded()
-            if (granted) requestIgnoreBatteryOptimizations()
         }
     }
 }

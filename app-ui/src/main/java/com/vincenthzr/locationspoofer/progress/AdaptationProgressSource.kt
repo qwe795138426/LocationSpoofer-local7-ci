@@ -9,8 +9,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /**
- * 适配进度文档的来源：优先联网取仓库 main 分支的最新版（改了文档不用发版用户就能看到），
- * 取不到时依次退回上次成功获取的缓存、安装包内置的一份（构建时从仓库根目录复制进 assets）。
+ * 进入页面时只读本地缓存或内置文档。用户主动刷新时才请求远端，失败时保留当前内容。
  */
 class AdaptationProgressSource(context: Context) {
 
