@@ -17,10 +17,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17.0.17+10'
+          cache: ''
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
           java-version: '21.0.9+10.0.LTS'
+          cache: ''
       - name: Locate Android SDK tools and required packages
         shell: bash
         run: |
@@ -119,14 +121,24 @@ jobs:
           "$RUNNER_TEMP/gradle-9.6.1/bin/gradle" --no-daemon --no-parallel --max-workers=2 -PAPP_VERSION_NAME=3.0.1-local.7 -PAPP_VERSION_CODE=30008 :app:minifyGlobalReleaseWithR8 :app-mapless:minifyGlobalReleaseWithR8 :app-mapless:minifyScopedReleaseWithR8 :app-mapless:processGlobalReleaseManifest :app-mapless:processScopedReleaseManifest
           python3 ci/check-mapless-manifests.py --summary ci-evidence/test-summary.json
           python3 ci/check-manifest-differential.py --summary ci-evidence/test-summary.json
-      - name: Upload source and test summary only
+      - name: Log source and test evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: source-test-evidence-${{ github.sha }}
-          path: |
-            ci-evidence/commit-tree.txt
-            ci-evidence/source-sha256.txt
-            ci-evidence/test-summary.json
-          if-no-files-found: warn
-          retention-days: 7
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=0
+          for file in ci-evidence/commit-tree.txt ci-evidence/source-sha256.txt ci-evidence/test-summary.json; do
+            if [[ ! -f "$file" || ! -s "$file" ]]; then
+              printf 'EVIDENCE_MISSING_OR_EMPTY %s\n' "$file"
+              missing=1
+              continue
+            fi
+            printf 'EVIDENCE_BEGIN %s\n' "$file"
+            sha256sum "$file"
+            base64 -w 76 "$file" | sed 's/^/EVIDENCE_DATA /'
+            printf 'EVIDENCE_END %s\n' "$file"
+          done
+          if ((missing)); then
+            echo 'Evidence is incomplete' >&2
+            exit 1
+          fi
