@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory() as temp:
     assert run('ci/check-mapless-results.py', work).returncode == 0
     # The later manifest writers must preserve the newly reported suite.
     prior = json.loads(summary.read_text())
-    prior['syntheticRoutePersistence'] = {'result': 'pass', 'checkCount': 9}
+    prior['syntheticRoutePersistence'] = {'result': 'pass', 'checkCount': 10}
     summary.write_text(json.dumps(prior))
 
     source = root / 'app-mapless/src/main/AndroidManifest.xml'
@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory() as temp:
         result = subprocess.run([sys.executable, str(root / script), '--summary', str(summary)], cwd=work, text=True, capture_output=True)
         assert result.returncode == 0, (script, result.stdout, result.stderr)
     evidence = json.loads(summary.read_text())
-    assert evidence['syntheticRoutePersistence'] == {'result': 'pass', 'checkCount': 9}
+    assert evidence['syntheticRoutePersistence'] == {'result': 'pass', 'checkCount': 10}
     assert evidence['manifestChecks']['count'] == 4
     assert evidence['manifestDifferential']['outputCount'] == 4
     assert evidence['manifestDifferential']['guards'] == 3

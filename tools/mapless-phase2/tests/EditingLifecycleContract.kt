@@ -53,12 +53,14 @@ fun main() = runBlocking {
             val owner = ManageDataViewModel()
             owner.environmentDao.rows = rows; owner.environmentDao.fail = fail
             val done = CompletableDeferred<Boolean>()
-            owner.updateManageDataMetadata(7, 1.0, 2.0, "new", "remark", null, null, null,
-                3.0, 4.0, "old", "remark") { result ->
+            owner.updateManageDataMetadata(7, 1.0, 2.0, "new", "remark", "chosen-wifi", null, "chosen-cell",
+                true, false, true, 3.0, 4.0, "old", "remark", "old-wifi", "old-bluetooth", null) { result ->
                 if (result) check(owner.environmentDao.committed)
                 done.complete(result)
             }
             owner.environmentDao.started.await()
+            check(owner.environmentDao.selectionArguments == listOf("chosen-wifi", null, "chosen-cell",
+                true, false, true, "old-wifi", "old-bluetooth", null))
             check(!done.isCompleted)
             owner.environmentDao.gate.complete(Unit)
             return done.await()

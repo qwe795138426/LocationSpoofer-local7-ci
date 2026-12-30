@@ -408,7 +408,7 @@ fun ManageDataScreen(
             isDark = isDark,
             isSaving = savingMetadata,
             onDismiss = { if (!savingMetadata) editingItem = null },
-            onSave = { lat, lng, placeName, remark, selectedWifiBssid, selectedBluetoothAddress, selectedCellKey ->
+            onSave = { lat, lng, placeName, remark, selectedWifiBssid, selectedBluetoothAddress, selectedCellKey, writeSelectedWifi, writeSelectedBluetooth, writeSelectedCell ->
                 if (!savingMetadata) {
                     savingMetadata = true
                     val selectionBeforeSave = viewModel.uiState.value
@@ -416,7 +416,9 @@ fun ManageDataScreen(
                     manageDataViewModel.updateManageDataMetadata(
                         currentItem.location.id, lat, lng, placeName, remark,
                         selectedWifiBssid, selectedBluetoothAddress, selectedCellKey,
-                        original.lat, original.lng, original.placeName, original.remark
+                        writeSelectedWifi, writeSelectedBluetooth, writeSelectedCell,
+                        original.lat, original.lng, original.placeName, original.remark,
+                        original.selectedWifiBssid, original.selectedBluetoothAddress, original.selectedCellKey
                     ) { saved ->
                         savingMetadata = false
                         if (saved) {

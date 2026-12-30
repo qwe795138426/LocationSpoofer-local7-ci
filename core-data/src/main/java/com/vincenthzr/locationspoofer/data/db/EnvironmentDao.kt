@@ -214,8 +214,17 @@ interface EnvironmentDao {
     @Query("UPDATE location_records SET lat = :lat, lng = :lng, placeName = :placeName, remark = :remark, selectedWifiBssid = :selectedWifiBssid, selectedBluetoothAddress = :selectedBluetoothAddress, selectedCellKey = :selectedCellKey WHERE id = :id")
     suspend fun updateMetadata(id: Long, lat: Double, lng: Double, placeName: String, remark: String, selectedWifiBssid: String?, selectedBluetoothAddress: String?, selectedCellKey: String?)
 
-    @Query("UPDATE location_records SET lat = :lat, lng = :lng, placeName = :placeName, remark = :remark, selectedWifiBssid = :selectedWifiBssid, selectedBluetoothAddress = :selectedBluetoothAddress, selectedCellKey = :selectedCellKey WHERE id = :id AND lat = :expectedLat AND lng = :expectedLng AND placeName = :expectedPlaceName AND remark = :expectedRemark")
-    suspend fun updateMetadataIfUnchanged(id: Long, lat: Double, lng: Double, placeName: String, remark: String, selectedWifiBssid: String?, selectedBluetoothAddress: String?, selectedCellKey: String?, expectedLat: Double, expectedLng: Double, expectedPlaceName: String, expectedRemark: String): Int
+    // Metadata owns only the selections explicitly edited in this dialog. A concurrent
+    // change to an untouched selection is preserved; a conflicting edited one rejects
+    // the whole update. IS provides null-safe comparisons for automatic selection.
+    @Query("UPDATE location_records SET lat = :lat, lng = :lng, placeName = :placeName, remark = :remark, selectedWifiBssid = CASE WHEN :writeSelectedWifi THEN :selectedWifiBssid ELSE selectedWifiBssid END, selectedBluetoothAddress = CASE WHEN :writeSelectedBluetooth THEN :selectedBluetoothAddress ELSE selectedBluetoothAddress END, selectedCellKey = CASE WHEN :writeSelectedCell THEN :selectedCellKey ELSE selectedCellKey END WHERE id = :id AND lat = :expectedLat AND lng = :expectedLng AND placeName = :expectedPlaceName AND remark = :expectedRemark AND (:writeSelectedWifi = 0 OR selectedWifiBssid IS :expectedSelectedWifi OR selectedWifiBssid IS :selectedWifiBssid) AND (:writeSelectedBluetooth = 0 OR selectedBluetoothAddress IS :expectedSelectedBluetooth OR selectedBluetoothAddress IS :selectedBluetoothAddress) AND (:writeSelectedCell = 0 OR selectedCellKey IS :expectedSelectedCell OR selectedCellKey IS :selectedCellKey)")
+    suspend fun updateMetadataIfUnchanged(
+        id: Long, lat: Double, lng: Double, placeName: String, remark: String,
+        selectedWifiBssid: String?, selectedBluetoothAddress: String?, selectedCellKey: String?,
+        writeSelectedWifi: Boolean, writeSelectedBluetooth: Boolean, writeSelectedCell: Boolean,
+        expectedLat: Double, expectedLng: Double, expectedPlaceName: String, expectedRemark: String,
+        expectedSelectedWifi: String?, expectedSelectedBluetooth: String?, expectedSelectedCell: String?
+    ): Int
 
     @Query("UPDATE location_records SET lat = :lat, lng = :lng WHERE id = :id")
     suspend fun updateCoordinates(id: Long, lat: Double, lng: Double)

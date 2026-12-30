@@ -10,7 +10,9 @@ import kotlinx.coroutines.withContext
 internal fun ManageDataViewModel.updateManageDataMetadata(
     id: Long, lat: Double, lng: Double, placeName: String, remark: String,
     selectedWifiBssid: String?, selectedBluetoothAddress: String?, selectedCellKey: String?,
+    writeSelectedWifi: Boolean, writeSelectedBluetooth: Boolean, writeSelectedCell: Boolean,
     expectedLat: Double, expectedLng: Double, expectedPlaceName: String, expectedRemark: String,
+    expectedSelectedWifi: String?, expectedSelectedBluetooth: String?, expectedSelectedCell: String?,
     onResult: (Boolean) -> Unit
 ) {
     viewModelScope.launch {
@@ -18,7 +20,9 @@ internal fun ManageDataViewModel.updateManageDataMetadata(
             withContext(Dispatchers.IO) {
                 environmentDao.updateMetadataIfUnchanged(id, lat, lng, placeName, remark,
                     selectedWifiBssid, selectedBluetoothAddress, selectedCellKey,
-                    expectedLat, expectedLng, expectedPlaceName, expectedRemark) == 1
+                    writeSelectedWifi, writeSelectedBluetooth, writeSelectedCell,
+                    expectedLat, expectedLng, expectedPlaceName, expectedRemark,
+                    expectedSelectedWifi, expectedSelectedBluetooth, expectedSelectedCell) == 1
             }
         } catch (cancelled: CancellationException) {
             throw cancelled

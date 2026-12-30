@@ -15,5 +15,5 @@
     <string name="mapless_collected_not_selected">无法选择该位置；数据可能已变化或其他操作正在进行。</string>
     <string name="record_saving">正在保存位置…</string>
     <string name="record_save_failed">保存失败，记录可能已变更或删除；请重新打开以刷新。</string>
-    <string name="record_child_edits_immediate">Wi-Fi、基站和蓝牙的修改会立即保存；取消只放弃位置字段的修改。</string>
+    <string name="record_child_edits_immediate">Wi-Fi、基站和蓝牙子项修改会立即保存；取消会放弃尚未保存的位置和选择更改，已经保存的修改不会撤销。</string>
 </resources>

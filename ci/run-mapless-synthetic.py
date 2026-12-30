@@ -26,6 +26,7 @@ MARKERS = {
     'source_boundary': 'PASS: 24 direct permissions preserved; mapless source imports and app manifest boundary checked',
     'manifest_guard': 'PASS: synthetic ABI metadata, three-guard 13-case differential, and manifest negative controls',
     'metadata_sql': 'PASS: actual conditional metadata SQL accepts the matching row and rejects stale/deleted rows',
+    'metadata_selection': 'PASS: three synthetic selection fields preserve independent concurrent edits and reject conflicting requested edits',
     'report_guard': 'PASS: synthetic CI report rejects missing, skipped, duplicate and failed cases',
 }
 EXPECTED_TOTALS = {

@@ -15,5 +15,5 @@
     <string name="mapless_collected_not_selected">Location could not be selected; it may have changed or another operation is active.</string>
     <string name="record_saving">Saving location…</string>
     <string name="record_save_failed">Could not save. The record may have changed or been deleted; reopen it to refresh.</string>
-    <string name="record_child_edits_immediate">Wi-Fi, cell and Bluetooth edits are saved immediately. Cancel discards only the location fields.</string>
+    <string name="record_child_edits_immediate">Wi-Fi, cell and Bluetooth item edits are saved immediately. Cancel discards unsaved location and selection changes; changes already saved remain.</string>
 </resources>

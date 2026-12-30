@@ -45,7 +45,7 @@ fun ModernEditDataDialog(
     isDark: Boolean,
     isSaving: Boolean,
     onDismiss: () -> Unit,
-    onSave: (lat: Double, lng: Double, placeName: String, remark: String, selectedWifiBssid: String?, selectedBluetoothAddress: String?, selectedCellKey: String?) -> Unit,
+    onSave: (lat: Double, lng: Double, placeName: String, remark: String, selectedWifiBssid: String?, selectedBluetoothAddress: String?, selectedCellKey: String?, writeSelectedWifi: Boolean, writeSelectedBluetooth: Boolean, writeSelectedCell: Boolean) -> Unit,
     onSaveWifi: (bssid: String, ssid: String, frequency: Int, level: Int, capabilities: String, vendor: String, isConnected: Boolean, isDesignated: Boolean) -> Unit,
     onDeleteWifi: (bssid: String) -> Unit,
     onSaveCell: (cellKey: String, type: String, mcc: Int, mnc: Int, tac: Int, ci: Int, pci: Int, lac: Int, cid: Int, psc: Int, nci: Long, networkId: Int, systemId: Int, basestationId: Int, dbm: Int, isRegistered: Boolean, isDesignated: Boolean) -> Unit,
@@ -61,14 +61,22 @@ fun ModernEditDataDialog(
     var coordinateError by remember(item.location.id) { mutableStateOf(false) }
     var placeName by remember(item.location.id) { mutableStateOf(item.location.placeName) }
     var remark by remember(item.location.id) { mutableStateOf(item.location.remark) }
-    var selectedWifiBssid by remember(item.location.id, item.location.selectedWifiBssid) {
-        mutableStateOf(item.location.selectedWifiBssid)
+    // Keep explicitly edited fields stable as Room emits updated rows; untouched
+    // fields can still follow the live record without being written back.
+    var selectedWifiBssid by remember(item.location.id) { mutableStateOf(item.location.selectedWifiBssid) }
+    var selectedBluetoothAddress by remember(item.location.id) { mutableStateOf(item.location.selectedBluetoothAddress) }
+    var selectedCellKey by remember(item.location.id) { mutableStateOf(item.location.selectedCellKey) }
+    var writeSelectedWifi by remember(item.location.id) { mutableStateOf(false) }
+    var writeSelectedBluetooth by remember(item.location.id) { mutableStateOf(false) }
+    var writeSelectedCell by remember(item.location.id) { mutableStateOf(false) }
+    LaunchedEffect(item.location.id, item.location.selectedWifiBssid) {
+        if (!writeSelectedWifi) selectedWifiBssid = item.location.selectedWifiBssid
     }
-    var selectedBluetoothAddress by remember(item.location.id, item.location.selectedBluetoothAddress) {
-        mutableStateOf(item.location.selectedBluetoothAddress)
+    LaunchedEffect(item.location.id, item.location.selectedBluetoothAddress) {
+        if (!writeSelectedBluetooth) selectedBluetoothAddress = item.location.selectedBluetoothAddress
     }
-    var selectedCellKey by remember(item.location.id, item.location.selectedCellKey) {
-        mutableStateOf(item.location.selectedCellKey)
+    LaunchedEffect(item.location.id, item.location.selectedCellKey) {
+        if (!writeSelectedCell) selectedCellKey = item.location.selectedCellKey
     }
 
     var selectedTab by remember { mutableStateOf(EditDataTab.WIFI) }
@@ -595,7 +603,7 @@ fun ModernEditDataDialog(
                                 wifiList = wifiList,
                                 selectedWifiBssid = selectedWifiBssid,
                                 isDark = isDark,
-                                onSelectBssid = { selectedWifiBssid = it },
+                                onSelectBssid = { selectedWifiBssid = it; writeSelectedWifi = true },
                                 onAddWifi = {
                                     isNewWifiDialog = true
                                     wifiBeingEdited = null
@@ -613,7 +621,7 @@ fun ModernEditDataDialog(
                                 cellList = cellList,
                                 selectedCellKey = selectedCellKey,
                                 isDark = isDark,
-                                onSelectCellKey = { selectedCellKey = it },
+                                onSelectCellKey = { selectedCellKey = it; writeSelectedCell = true },
                                 onAddCell = {
                                     isNewCellDialog = true
                                     cellBeingEdited = null
@@ -631,7 +639,7 @@ fun ModernEditDataDialog(
                                 btList = btList,
                                 selectedBluetoothAddress = selectedBluetoothAddress,
                                 isDark = isDark,
-                                onSelectAddress = { selectedBluetoothAddress = it },
+                                onSelectAddress = { selectedBluetoothAddress = it; writeSelectedBluetooth = true },
                                 onAddBluetooth = {
                                     isNewBtDialog = true
                                     btBeingEdited = null
@@ -683,7 +691,7 @@ fun ModernEditDataDialog(
                         onClick = {
                             val coordinates = coordinateEdit.parse(latText, lngText)
                             if (coordinates == null) coordinateError = true
-                            else onSave(coordinates.lat, coordinates.lng, placeName, remark, selectedWifiBssid, selectedBluetoothAddress, selectedCellKey)
+                            else onSave(coordinates.lat, coordinates.lng, placeName, remark, selectedWifiBssid, selectedBluetoothAddress, selectedCellKey, writeSelectedWifi, writeSelectedBluetooth, writeSelectedCell)
                         },
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
@@ -714,7 +722,8 @@ fun ModernEditDataDialog(
             onSave = { bssid, ssid, frequency, level, capabilities, vendor, isConnected, isDesignated ->
                 onSaveWifi(bssid, ssid, frequency, level, capabilities, vendor, isConnected, isDesignated)
                 if (isDesignated) {
-                    selectedWifiBssid = bssid
+                    selectedWifiBssid = bssid.uppercase().trim()
+                    writeSelectedWifi = true
                 }
                 wifiBeingEdited = null
                 isNewWifiDialog = false
@@ -733,6 +742,7 @@ fun ModernEditDataDialog(
                 onDeleteWifi(targetBssid)
                 if (selectedWifiBssid?.equals(targetBssid, ignoreCase = true) == true) {
                     selectedWifiBssid = null
+                    writeSelectedWifi = true
                 }
                 wifiToDelete = null
             }
@@ -751,7 +761,8 @@ fun ModernEditDataDialog(
             onSave = { cellKey, type, mcc, mnc, tac, ci, pci, lac, cid, psc, nci, networkId, systemId, basestationId, dbm, isRegistered, isDesignated ->
                 onSaveCell(cellKey, type, mcc, mnc, tac, ci, pci, lac, cid, psc, nci, networkId, systemId, basestationId, dbm, isRegistered, isDesignated)
                 if (isDesignated) {
-                    selectedCellKey = cellKey
+                    selectedCellKey = cellKey.trim()
+                    writeSelectedCell = true
                 }
                 cellBeingEdited = null
                 isNewCellDialog = false
@@ -770,6 +781,7 @@ fun ModernEditDataDialog(
                 onDeleteCell(targetCellKey)
                 if (selectedCellKey?.equals(targetCellKey, ignoreCase = true) == true) {
                     selectedCellKey = null
+                    writeSelectedCell = true
                 }
                 cellToDelete = null
             }
@@ -788,7 +800,8 @@ fun ModernEditDataDialog(
             onSave = { address, name, scanRecordHex, rssi, isDesignated ->
                 onSaveBluetooth(address, name, scanRecordHex, rssi, isDesignated)
                 if (isDesignated) {
-                    selectedBluetoothAddress = address
+                    selectedBluetoothAddress = address.uppercase().trim()
+                    writeSelectedBluetooth = true
                 }
                 btBeingEdited = null
                 isNewBtDialog = false
@@ -807,6 +820,7 @@ fun ModernEditDataDialog(
                 onDeleteBluetooth(targetAddress)
                 if (selectedBluetoothAddress?.equals(targetAddress, ignoreCase = true) == true) {
                     selectedBluetoothAddress = null
+                    writeSelectedBluetooth = true
                 }
                 btToDelete = null
             }
