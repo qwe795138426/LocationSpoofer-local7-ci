@@ -69,6 +69,47 @@ fun main() = runBlocking {
         check(!metadata(0, false))
         check(!metadata(1, true))
 
+        val session = RouteSaveSession()
+        val syntheticDraftPoints = mutableListOf(RoutePoint(0.0, 0.0), RoutePoint(0.0, 0.01))
+        session.open(syntheticDraftPoints)
+        val retainedRequest = requireNotNull(session.state.value).request
+        syntheticDraftPoints.clear()
+        session.updateName(retainedRequest, "synthetic draft")
+        val insertionStarted = CompletableDeferred<Unit>()
+        val retainedJob = launch(start = CoroutineStart.UNDISPATCHED) {
+            retainedRequest.submit("synthetic draft") { _, _ -> insertionStarted.complete(Unit); awaitCancellation() }
+        }
+        insertionStarted.await()
+        // A new UI observer / repeated open must keep the same in-flight request.
+        session.open(listOf(RoutePoint(0.0, 0.02)))
+        val reattached = requireNotNull(session.state.value)
+        check(reattached.request === retainedRequest && reattached.name == "synthetic draft")
+        check(reattached.request.points == listOf(RoutePoint(0.0, 0.0), RoutePoint(0.0, 0.01)))
+        check(!session.close(retainedRequest))
+        session.updateName(retainedRequest, "must not change while saving")
+        check(session.state.value?.name == "synthetic draft")
+        retainedJob.cancelAndJoin()
+        check(retainedRequest.state.value == RouteSaveStatus.UNCERTAIN)
+        check(session.state.value?.request === retainedRequest)
+        var duplicateWrites = 0
+        retainedRequest.submit("synthetic draft") { _, _ -> duplicateWrites++ }
+        check(duplicateWrites == 0 && session.close(retainedRequest))
+        session.open(listOf(RoutePoint(0.0, 0.03)))
+        val nextRequest = requireNotNull(session.state.value).request
+        check(nextRequest !== retainedRequest && !session.close(retainedRequest))
+        session.updateName(retainedRequest, "stale callback")
+        check(session.state.value?.name == "")
+        nextRequest.submit("completed") { _, _ -> }
+        check(nextRequest.state.value == RouteSaveStatus.SAVED && session.close(nextRequest))
+        check(session.state.value == null)
+        session.open(listOf(RoutePoint(0.0, 0.04)))
+        val failedRequest = requireNotNull(session.state.value).request
+        session.updateName(failedRequest, "inspect before retry")
+        failedRequest.submit("inspect before retry") { _, _ -> throw IllegalStateException("synthetic failure") }
+        session.open(listOf(RoutePoint(0.0, 0.05)))
+        check(session.state.value?.request === failedRequest && failedRequest.state.value == RouteSaveStatus.FAILED)
+        check(session.state.value?.name == "inspect before retry" && session.close(failedRequest))
+
         val path = Files.createTempFile("mapless-route-synthetic-", ".json")
         try {
             val points = mutableListOf(RoutePoint(1.0, 2.0), RoutePoint(3.0, 4.0, 5.0))

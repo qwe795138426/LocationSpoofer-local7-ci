@@ -5,6 +5,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 enum class RouteSaveStatus { EDITING, SAVING, FAILED, UNCERTAIN, SAVED }
 
@@ -13,6 +14,33 @@ internal val RouteSaveStatus.editable: Boolean
 
 internal val RouteSaveStatus.dismissible: Boolean
     get() = editable || this == RouteSaveStatus.UNCERTAIN
+
+/** Retained by the view model so recreating a dialog does not start a second request. */
+internal data class RouteSaveDraft(val request: RouteSave, val name: String)
+
+internal class RouteSaveSession {
+    private val draft = MutableStateFlow<RouteSaveDraft?>(null)
+    val state = draft.asStateFlow()
+
+    fun open(points: List<RoutePoint>) {
+        draft.compareAndSet(null, RouteSaveDraft(RouteSave(points), ""))
+    }
+
+    fun updateName(request: RouteSave, name: String) {
+        draft.update { current ->
+            if (current?.request === request && request.state.value.editable) current.copy(name = name) else current
+        }
+    }
+
+    fun close(request: RouteSave): Boolean {
+        while (true) {
+            val current = draft.value ?: return false
+            val status = request.state.value
+            if (current.request !== request || !(status.dismissible || status == RouteSaveStatus.SAVED)) return false
+            if (draft.compareAndSet(current, null)) return true
+        }
+    }
+}
 
 /** One bookmark dialog owns one draft. A late result cannot dismiss a different dialog. */
 internal class RouteSave(points: List<RoutePoint>) {

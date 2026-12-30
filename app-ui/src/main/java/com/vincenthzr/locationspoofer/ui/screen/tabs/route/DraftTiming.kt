@@ -43,10 +43,11 @@ internal fun DraftWaitBar(summary: String, editable: Boolean, onEdit: () -> Unit
 }
 
 @Composable
-internal fun WaitEditor(points: List<RoutePoint>, onDismiss: () -> Unit, onApply: (Int, Double) -> Unit) {
-    var number by remember { mutableStateOf(points.size.toString()) }
+internal fun WaitEditor(draft: RouteWaitDraft, onDismiss: () -> Unit, onApply: (Int, Double) -> Unit) {
+    val points = draft.points
+    val number by draft.number.collectAsState()
+    val value by draft.value.collectAsState()
     val index = number.toIntOrNull()?.takeIf { it in 1..points.size }?.minus(1)
-    var value by remember(index) { mutableStateOf(index?.let { waitText(points[it].waitSec) }.orEmpty()) }
     val seconds = parseWaitSeconds(value)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -54,10 +55,10 @@ internal fun WaitEditor(points: List<RoutePoint>, onDismiss: () -> Unit, onApply
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.draft_wait_hint), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(value = number, onValueChange = { number = it }, singleLine = true,
+                OutlinedTextField(value = number, onValueChange = draft::updateNumber, singleLine = true,
                     isError = index == null, label = { Text(stringResource(R.string.draft_point_number, points.size)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                OutlinedTextField(value = value, onValueChange = { value = it }, singleLine = true,
+                OutlinedTextField(value = value, onValueChange = draft::updateValue, singleLine = true,
                     enabled = index != null, isError = index != null && seconds == null,
                     label = { Text(stringResource(R.string.draft_wait_seconds)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))

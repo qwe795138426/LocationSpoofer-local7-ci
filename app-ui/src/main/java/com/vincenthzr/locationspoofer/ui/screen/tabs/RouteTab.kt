@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -107,8 +108,8 @@ fun RouteTab(
     val context = LocalContext.current
     var showMapTypeDialog by remember { mutableStateOf(false) }
     var showConfigDialog by remember { mutableStateOf(false) }
-    var showSaveRouteDialog by remember { mutableStateOf(false) }
-    var showSavedRoutesDialog by remember { mutableStateOf(false) }
+    val saveDraft by viewModel.routeSaveSession.state.collectAsState()
+    var showSavedRoutesDialog by rememberSaveable { mutableStateOf(false) }
     val isDomestic = viewModel.isDomesticEnvironment()
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<AppPoiItem>>(emptyList()) }
@@ -137,7 +138,14 @@ fun RouteTab(
     val isManual = uiState.routeRunMode == RouteRunMode.MANUAL
     val routePoints = uiState.routePoints
     val summary = if (isActive) draftSummary(uiState) else null
-    var editingWait by remember(routePoints, uiState.canEditWait, isActive) { mutableStateOf(false) }
+    val waitDraft by viewModel.routeWaitDraft.collectAsState()
+    val waitDraftCurrent = waitDraft?.points === routePoints
+    LaunchedEffect(waitDraft, waitDraftCurrent, uiState.canEditWait, isActive) {
+        val draft = waitDraft
+        if (draft != null && (!isActive || !uiState.canEditWait || !waitDraftCurrent)) {
+            viewModel.routeWaitDraft.compareAndSet(draft, null)
+        }
+    }
     var clearTarget by remember(stage) { mutableStateOf<List<RoutePoint>?>(null, referentialEqualityPolicy()) }
 
     val submitSearch: () -> Unit = {
@@ -469,7 +477,9 @@ fun RouteTab(
                     routePoints = routePoints,
                     uiState = uiState,
                     summary = if (searchActive) null else summary,
-                    onEditWait = { editingWait = true },
+                    onEditWait = {
+                        if (isActive && uiState.canEditWait) viewModel.routeWaitDraft.compareAndSet(null, RouteWaitDraft(routePoints))
+                    },
                     onConfirmPoint = {
                         if (!supportsMapSurface) {
                             viewModel.setSearchMode(SearchMode.NETWORK)
@@ -491,7 +501,7 @@ fun RouteTab(
                         uiState.roadPlan?.let { viewModel.chooseRoadPlan(it, RoadPlanChoice.CANCEL) }
                         viewModel.editRoutePoints()
                     },
-                    onSaveRoute = { showSaveRouteDialog = true },
+                    onSaveRoute = { viewModel.routeSaveSession.open(routePoints) },
                     onStartPlanning = {
                         if (uiState.roadPlan?.pending == true) {
                             viewModel.chooseRoadPlan(uiState.roadPlan, RoadPlanChoice.CANCEL)
@@ -644,10 +654,11 @@ fun RouteTab(
         )
     }
 
-    if (editingWait && uiState.canEditWait) {
-        WaitEditor(routePoints, onDismiss = { editingWait = false }) { index, seconds ->
-            viewModel.setDraftWait(routePoints, index, seconds)
-            editingWait = false
+    if (isActive && uiState.canEditWait && waitDraftCurrent) waitDraft?.let { draft ->
+        WaitEditor(draft, onDismiss = { viewModel.routeWaitDraft.compareAndSet(draft, null) }) { index, seconds ->
+            if (viewModel.routeWaitDraft.compareAndSet(draft, null)) {
+                viewModel.setDraftWait(draft.points, index, seconds)
+            }
         }
     }
 
@@ -705,11 +716,17 @@ fun RouteTab(
         )
     }
 
-    if (showSaveRouteDialog) {
+    if (isActive && !showSavedRoutesDialog) saveDraft?.let { draft ->
         SaveRouteDialog(
-            routePoints = routePoints,
+            request = draft.request,
+            routeName = draft.name,
+            onNameChange = { viewModel.routeSaveSession.updateName(draft.request, it) },
             viewModel = viewModel,
-            onDismiss = { showSaveRouteDialog = false }
+            onDismiss = { viewModel.routeSaveSession.close(draft.request) },
+            onCheckSavedRoutes = {
+                val status = draft.request.state.value
+                if (status == RouteSaveStatus.FAILED || status == RouteSaveStatus.UNCERTAIN) showSavedRoutesDialog = true
+            }
         )
     }
 
@@ -717,7 +734,10 @@ fun RouteTab(
         SavedRoutesDialog(
             uiState = uiState,
             viewModel = viewModel,
-            onFocusRoute = { focusRequest++ },
+            onFocusRoute = {
+                saveDraft?.let { viewModel.routeSaveSession.close(it.request) }
+                focusRequest++
+            },
             onDismiss = { showSavedRoutesDialog = false }
         )
     }

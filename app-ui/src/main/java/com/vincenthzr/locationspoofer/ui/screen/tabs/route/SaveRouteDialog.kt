@@ -3,6 +3,8 @@ package com.vincenthzr.locationspoofer.ui.screen.tabs.route
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -21,6 +23,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -29,33 +35,32 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.vincenthzr.locationspoofer.ui.R
-import com.vincenthzr.locationspoofer.data.model.RoutePoint
 import com.vincenthzr.locationspoofer.data.model.RouteSave
 import com.vincenthzr.locationspoofer.data.model.RouteSaveStatus
 import com.vincenthzr.locationspoofer.data.model.dismissible
 import com.vincenthzr.locationspoofer.data.model.editable
 import com.vincenthzr.locationspoofer.ui.theme.AccentBlue
 import com.vincenthzr.locationspoofer.ui.theme.AppColors
-import com.vincenthzr.locationspoofer.ui.theme.noRippleClickable
 import com.vincenthzr.locationspoofer.viewmodel.MainViewModel
 import com.vincenthzr.locationspoofer.viewmodel.saveRoute
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 
 @Composable
-fun SaveRouteDialog(
-    routePoints: List<RoutePoint>,
+internal fun SaveRouteDialog(
+    request: RouteSave,
+    routeName: String,
+    onNameChange: (String) -> Unit,
     viewModel: MainViewModel,
     isDark: Boolean = isSystemInDarkTheme(),
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onCheckSavedRoutes: () -> Unit
 ) {
     val context = LocalContext.current
-    var routeName by remember { mutableStateOf("") }
-    val request = remember { RouteSave(routePoints) }
     val status by request.state.collectAsState()
     val editable = status.editable
     val dismissible = status.dismissible
     val submit = { viewModel.saveRoute(routeName, request) }
-    LaunchedEffect(status) {
+    LaunchedEffect(request, status) {
         if (status == RouteSaveStatus.SAVED) {
             Toast.makeText(context, R.string.save_success, Toast.LENGTH_SHORT).show()
             onDismiss()
@@ -63,9 +68,10 @@ fun SaveRouteDialog(
     }
     val focusRequester = remember { FocusRequester() }
     val textSecondary = AppColors.textSecondary(isDark)
+    val routeNameLabel = stringResource(R.string.route_name)
 
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+    LaunchedEffect(request) {
+        if (status.editable) focusRequester.requestFocus()
     }
 
     Dialog(
@@ -81,7 +87,7 @@ fun SaveRouteDialog(
             insideMargin = PaddingValues(20.dp)
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // 顶部标题
@@ -137,7 +143,7 @@ fun SaveRouteDialog(
                         BasicTextField(
                             value = routeName,
                             enabled = editable,
-                            onValueChange = { routeName = it },
+                            onValueChange = onNameChange,
                             textStyle = TextStyle(
                                 fontSize = 15.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -147,10 +153,11 @@ fun SaveRouteDialog(
                             keyboardOptions = KeyboardOptions(
                                 imeAction = ImeAction.Done
                             ),
-                            keyboardActions = KeyboardActions(onDone = { submit() }),
+                            keyboardActions = KeyboardActions(onDone = { if (editable && routeName.isNotBlank()) submit() }),
                             modifier = Modifier
                                 .weight(1f)
-                                .focusRequester(focusRequester),
+                                .focusRequester(focusRequester)
+                                .semantics { contentDescription = routeNameLabel },
                             decorationBox = { innerTextField ->
                                 Box(modifier = Modifier.fillMaxWidth()) {
                                     if (routeName.isEmpty()) {
@@ -167,12 +174,12 @@ fun SaveRouteDialog(
 
                         if (editable && routeName.isNotEmpty()) {
                             IconButton(
-                                onClick = { routeName = "" },
-                                modifier = Modifier.size(24.dp)
+                                onClick = { onNameChange("") },
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     Icons.Rounded.Close,
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.clear_route_name),
                                     tint = textSecondary.copy(alpha = 0.6f),
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -183,38 +190,31 @@ fun SaveRouteDialog(
 
                 if (status == RouteSaveStatus.FAILED || status == RouteSaveStatus.UNCERTAIN) {
                     val message = if (status == RouteSaveStatus.UNCERTAIN) R.string.route_save_uncertain else R.string.route_save_failed
-                    Text(stringResource(message), color = MaterialTheme.colorScheme.error)
+                    Text(
+                        stringResource(message),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
                 }
 
                 // 底部操作按钮
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
-                            )
-                            .noRippleClickable { if (dismissible) onDismiss() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(when {
-                                status == RouteSaveStatus.UNCERTAIN -> R.string.close
-                                dismissible -> R.string.cancel
-                                else -> R.string.route_saving
-                            }),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dismissible) 0.7f else 0.35f)
-                        )
+                    if (status == RouteSaveStatus.FAILED || status == RouteSaveStatus.UNCERTAIN) {
+                        TextButton(onClick = onCheckSavedRoutes, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.route_check_saved))
+                        }
                     }
-
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        enabled = dismissible,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
+                        Text(stringResource(if (status == RouteSaveStatus.UNCERTAIN) R.string.close else R.string.cancel))
+                    }
                     Button(
                         onClick = submit,
                         enabled = editable && routeName.isNotBlank(),
@@ -224,9 +224,7 @@ fun SaveRouteDialog(
                             disabledContainerColor = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f),
                             disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
                         ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Text(
                             text = stringResource(if (status == RouteSaveStatus.SAVING) R.string.route_saving else R.string.save),

@@ -68,6 +68,7 @@ fun ManageDataScreen(
     var mapController by remember { mutableStateOf<AppMapController?>(null) }
     var editingItem by remember { mutableStateOf<CompleteLocation?>(null) }
     var savingMetadata by remember { mutableStateOf(false) }
+    var metadataSaveFailed by remember { mutableStateOf(false) }
     var screenActive by remember { mutableStateOf(true) }
     DisposableEffect(Unit) { onDispose { screenActive = false } }
     var itemToDelete by remember { mutableStateOf<CompleteLocation?>(null) }
@@ -354,7 +355,7 @@ fun ManageDataScreen(
                                         }
                                     }
                                 },
-                                onEdit = { editingItem = item },
+                                onEdit = { metadataSaveFailed = false; editingItem = item },
                                 onDelete = { itemToDelete = item },
                                 onFavorite = {
                                     viewModel.toggleCollectedLocationFavorite(item.location.id) { result ->
@@ -407,9 +408,10 @@ fun ManageDataScreen(
             item = currentItem,
             isDark = isDark,
             isSaving = savingMetadata,
-            onDismiss = { if (!savingMetadata) editingItem = null },
+            onDismiss = { if (!savingMetadata) { metadataSaveFailed = false; editingItem = null } },
             onSave = { lat, lng, placeName, remark, selectedWifiBssid, selectedBluetoothAddress, selectedCellKey, writeSelectedWifi, writeSelectedBluetooth, writeSelectedCell ->
                 if (!savingMetadata) {
+                    metadataSaveFailed = false
                     savingMetadata = true
                     val selectionBeforeSave = viewModel.uiState.value
                     val original = requireNotNull(editingItem).location
@@ -430,7 +432,7 @@ fun ManageDataScreen(
                             }
                             if (screenActive) editingItem = null
                         } else if (screenActive) {
-                            Toast.makeText(context, R.string.record_save_failed, Toast.LENGTH_SHORT).show()
+                            metadataSaveFailed = true
                         }
                     }
                 }
@@ -499,6 +501,23 @@ fun ManageDataScreen(
                 )
             }
         )
+        if (metadataSaveFailed) {
+            AlertDialog(
+                onDismissRequest = { metadataSaveFailed = false },
+                title = { Text(stringResource(R.string.record_save_failed_title)) },
+                text = { Text(stringResource(R.string.record_save_failed)) },
+                confirmButton = {
+                    TextButton(onClick = { metadataSaveFailed = false; editingItem = null }) {
+                        Text(stringResource(R.string.record_return_to_list))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { metadataSaveFailed = false }) {
+                        Text(stringResource(R.string.record_continue_editing))
+                    }
+                }
+            )
+        }
     }
 
     editingRoute?.let { route ->

@@ -7,6 +7,8 @@ import com.vincenthzr.locationspoofer.data.db.CompleteLocation
 import com.vincenthzr.locationspoofer.data.db.EnvironmentDao
 import com.vincenthzr.locationspoofer.data.db.LocationRecord
 import com.vincenthzr.locationspoofer.data.model.AppState
+import com.vincenthzr.locationspoofer.data.model.RouteSaveSession
+import com.vincenthzr.locationspoofer.data.model.RouteWaitDraft
 import com.vincenthzr.locationspoofer.data.model.AppMapType
 import com.vincenthzr.locationspoofer.data.model.MapEngine
 import com.vincenthzr.locationspoofer.data.model.RootSolution
@@ -48,6 +50,8 @@ class MainViewModel(
     internal val motionController: MotionController,
     internal val context: Context
 ) : ViewModel() {
+    internal val routeSaveSession = RouteSaveSession()
+    internal val routeWaitDraft = MutableStateFlow<RouteWaitDraft?>(null)
     internal var gaitRecordingJob: Job? = null
     internal var mockCapabilitiesJob: Job? = null
     internal var collectedSelectionJob: Job? = null

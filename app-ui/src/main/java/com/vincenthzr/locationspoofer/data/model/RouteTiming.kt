@@ -4,6 +4,8 @@ import com.vincenthzr.locationspoofer.utils.CoordinateUtils.LatLng
 import com.vincenthzr.locationspoofer.utils.GeoMath
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -48,6 +50,26 @@ internal fun parseWaitSeconds(text: String): Double? {
         }
     }.joinToString("")
     return normalized.toDoubleOrNull()?.takeIf { it.isFinite() && it < Long.MAX_VALUE.toDouble() }
+}
+
+/** Unsaved editor fields retained only for the lifetime of the owning ViewModel. */
+internal class RouteWaitDraft(val points: List<RoutePoint>) {
+    private val pointNumber = MutableStateFlow(points.size.toString())
+    private val waitValue = MutableStateFlow(points.lastOrNull()?.let { waitText(it.waitSec) }.orEmpty())
+    val number = pointNumber.asStateFlow()
+    val value = waitValue.asStateFlow()
+
+    val index: Int? get() = pointNumber.value.toIntOrNull()?.takeIf { it in 1..points.size }?.minus(1)
+
+    fun updateNumber(text: String) {
+        val previous = index
+        pointNumber.value = text
+        if (index != previous) waitValue.value = index?.let { waitText(points[it].waitSec) }.orEmpty()
+    }
+
+    fun updateValue(text: String) {
+        if (index != null) waitValue.value = text
+    }
 }
 
 internal val AppState.canEditWait get() = routePoints.isNotEmpty() && !routeInProgress &&
