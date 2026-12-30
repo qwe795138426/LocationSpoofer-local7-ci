@@ -16,7 +16,11 @@ internal val RouteSaveStatus.dismissible: Boolean
     get() = editable || this == RouteSaveStatus.UNCERTAIN
 
 /** Retained by the view model so recreating a dialog does not start a second request. */
-internal data class RouteSaveDraft(val request: RouteSave, val name: String)
+internal data class RouteSaveDraft(
+    val request: RouteSave,
+    val name: String,
+    val checkingName: String? = null
+)
 
 internal class RouteSaveSession {
     private val draft = MutableStateFlow<RouteSaveDraft?>(null)
@@ -28,8 +32,21 @@ internal class RouteSaveSession {
 
     fun updateName(request: RouteSave, name: String) {
         draft.update { current ->
-            if (current?.request === request && request.state.value.editable) current.copy(name = name) else current
+            if (current?.request === request && current.checkingName == null && request.state.value.editable) {
+                current.copy(name = name)
+            } else current
         }
+    }
+
+    fun checkSaved(request: RouteSave) {
+        val status = request.state.value
+        if (status != RouteSaveStatus.FAILED && status != RouteSaveStatus.UNCERTAIN) return
+        val attempted = request.attemptedName ?: return
+        draft.update { if (it?.request === request) it.copy(checkingName = attempted) else it }
+    }
+
+    fun returnToDraft(request: RouteSave) {
+        draft.update { if (it?.request === request) it.copy(checkingName = null) else it }
     }
 
     // UI events run on Main. Read the latest field even if Compose has not rendered it yet.
@@ -39,7 +56,7 @@ internal class RouteSaveSession {
         insert: suspend (String, List<RoutePoint>) -> Unit
     ) {
         val current = draft.value ?: return
-        if (current.request !== request || request.state.value != displayedStatus) return
+        if (current.request !== request || current.checkingName != null || request.state.value != displayedStatus) return
         request.submit(current.name, insert)
     }
 
@@ -47,7 +64,8 @@ internal class RouteSaveSession {
         while (true) {
             val current = draft.value ?: return false
             val status = request.state.value
-            if (current.request !== request || !(status.dismissible || status == RouteSaveStatus.SAVED)) return false
+            if (current.request !== request || current.checkingName != null) return false
+            if (!status.dismissible && status != RouteSaveStatus.SAVED) return false
             if (draft.compareAndSet(current, null)) return true
         }
     }
@@ -56,6 +74,9 @@ internal class RouteSaveSession {
 /** One bookmark dialog owns one draft. A late result cannot dismiss a different dialog. */
 internal class RouteSave(points: List<RoutePoint>) {
     val points = points.toList()
+    // A failed draft can be renamed before the user checks the library.
+    var attemptedName: String? = null
+        private set
     private val status = MutableStateFlow(RouteSaveStatus.EDITING)
     val state = status.asStateFlow()
 
@@ -66,6 +87,7 @@ internal class RouteSave(points: List<RoutePoint>) {
         var insertionStarted = false
         try {
             currentCoroutineContext().ensureActive()
+            attemptedName = name
             insertionStarted = true
             insert(name, points)
             // A normally returned insert has committed; a later cancellation

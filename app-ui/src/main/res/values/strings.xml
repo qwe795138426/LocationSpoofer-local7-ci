@@ -314,7 +314,15 @@
     <string name="route_return_to_draft">Back to draft</string>
     <string name="route_save_failed">Could not confirm the route was saved. Check your saved routes before trying again.</string>
     <string name="route_save_uncertain">The save was interrupted and may have completed. Check your saved routes before trying again.</string>
-    <string name="route_check_saved">Check saved routes</string>
+    <string name="route_check_saved">Compare same-name routes</string>
+    <string name="route_check_title">Check same-name routes: %1$s</string>
+    <string name="route_check_hint">Save not confirmed. The list may still be updating. An identical route may be older and does not prove this save succeeded.</string>
+    <string name="route_check_empty">No routes with this name are visible yet.</string>
+    <string name="route_check_same">Same points, order and waits.</string>
+    <string name="route_check_invalid">Cannot compare: empty or invalid route.</string>
+    <string name="route_check_count">Different point counts: draft %1$d, saved %2$d.</string>
+    <string name="route_check_point">First position difference: point %1$d.</string>
+    <string name="route_check_wait">First wait difference at point %1$d: draft %2$s s, saved %3$s s.</string>
     <string name="clear_route_name">Clear route name</string>
     <string name="save_success">Saved successfully!</string>
     <string name="route_library">Route Library</string>

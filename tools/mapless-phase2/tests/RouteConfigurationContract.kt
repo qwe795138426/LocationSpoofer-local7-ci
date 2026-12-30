@@ -2,8 +2,51 @@ package com.vincenthzr.locationspoofer.data.model
 
 import kotlinx.coroutines.runBlocking
 
+private suspend fun checkSaveHistory() {
+    val middle = RoutePoint(0.0, 0.01, 2.5)
+    val points = listOf(RoutePoint(0.0, 0.0), middle, RoutePoint(0.0, 0.02))
+    val session = RouteSaveSession()
+    session.open(points)
+    val request = requireNotNull(session.state.value).request
+    val name = "#123" // literal attempted name, not a library search expression
+    session.updateName(request, name)
+    val history = SavedRoute(name, points, 1)
+    var writes = 0
+    var committed: SavedRoute? = null
+    session.submit(request, RouteSaveStatus.EDITING) { title, submitted ->
+        writes++
+        committed = SavedRoute(title, SavedRouteJson.decode(SavedRouteJson.encode(submitted)), 2)
+        error("failure after insert")
+    }
+    session.checkSaved(request)
+    val checking = requireNotNull(session.state.value)
+    val attempted = requireNotNull(checking.checkingName)
+    val other = history.copy(id = 123, name = "other")
+    val duplicate = requireNotNull(committed)
+    val moved = history.copy(id = 3, points = points.toMutableList().apply { set(1, middle.copy(lng = 0.011)) })
+    val waited = history.copy(id = 4, points = points.toMutableList().apply { set(1, middle.copy(waitSec = 2.51)) })
+    fun compare(row: SavedRoute) = compareSavedPoints(request.points, row.points)
+    check(listOf(other).forSaveCheck(attempted).isEmpty())
+    check(compare(history) == RouteComparison.Same && compare(duplicate) == RouteComparison.Same)
+    val refreshed = listOf(duplicate, moved, other, waited, history)
+    check(refreshed.forSaveCheck(attempted).map { it.id } == listOf(2L, 3L, 4L, 1L))
+    check(refreshed.reversed().forSaveCheck(attempted).map { it.id } == listOf(1L, 4L, 3L, 2L))
+    check(compare(moved) == RouteComparison.Different(1, null))
+    check(compare(waited) == RouteComparison.Different(null, 1))
+    check(compare(waited.copy(points = waited.points.reversed())) == RouteComparison.Different(0, 1))
+    check(compare(history.copy(points = points.dropLast(1))) == RouteComparison.DifferentCount)
+    check(compare(history.copy(points = emptyList())) == RouteComparison.Unreadable)
+    check(compare(history.copy(points = points.dropLast(1) + middle.copy(waitSec = Double.NaN))) == RouteComparison.Unreadable)
+    check(emptyList<SavedRoute>().forSaveCheck(attempted).isEmpty())
+    check(session.state.value === checking && request.state.value == RouteSaveStatus.FAILED)
+    session.returnToDraft(request)
+    check(writes == 1 && session.state.value == checking.copy(checkingName = null))
+    check(request.state.value == RouteSaveStatus.FAILED && request.points == points)
+}
+
 /** Actual route timing and wait edits, with synthetic coordinates and fake AppState. */
 fun main() = runBlocking {
+    checkSaveHistory()
     val points = listOf(RoutePoint(0.0, 0.0, 2.5), RoutePoint(0.0, 0.001, 15.0))
     val timing = requireNotNull(measureDraft(points))
     check(timing.meters > 100.0 && timing.meters < 120.0 && timing.waitSeconds == 17.5)

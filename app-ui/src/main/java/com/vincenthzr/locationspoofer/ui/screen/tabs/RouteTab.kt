@@ -716,31 +716,28 @@ fun RouteTab(
         )
     }
 
-    if (isActive && !showSavedRoutesDialog) saveDraft?.let { draft ->
-        SaveRouteDialog(
+    if (isActive) saveDraft?.let { draft ->
+        val checkingName = draft.checkingName
+        if (checkingName != null) {
+            RouteSaveCheckDialog(checkingName, draft.request.points, uiState.savedRoutes) {
+                viewModel.routeSaveSession.returnToDraft(draft.request)
+            }
+        } else SaveRouteDialog(
             request = draft.request,
             routeName = draft.name,
             onNameChange = { viewModel.routeSaveSession.updateName(draft.request, it) },
             viewModel = viewModel,
             onDismiss = { viewModel.routeSaveSession.close(draft.request) },
-            onCheckSavedRoutes = {
-                val status = draft.request.state.value
-                if (viewModel.routeSaveSession.state.value?.request === draft.request &&
-                    (status == RouteSaveStatus.FAILED || status == RouteSaveStatus.UNCERTAIN)
-                ) showSavedRoutesDialog = true
-            }
+            onCheckSavedRoutes = { viewModel.routeSaveSession.checkSaved(draft.request) }
         )
     }
 
-    if (isActive && showSavedRoutesDialog) {
+    if (isActive && showSavedRoutesDialog && saveDraft == null) {
         SavedRoutesDialog(
-            returningToDraft = saveDraft != null,
+            returningToDraft = false,
             uiState = uiState,
             viewModel = viewModel,
-            onFocusRoute = {
-                saveDraft?.let { viewModel.routeSaveSession.close(it.request) }
-                focusRequest++
-            },
+            onFocusRoute = { focusRequest++ },
             onDismiss = { showSavedRoutesDialog = false }
         )
     }

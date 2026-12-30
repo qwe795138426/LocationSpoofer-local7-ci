@@ -41,7 +41,15 @@
     <string name="route_return_to_draft">返回草稿</string>
     <string name="route_save_failed">无法确认路线是否已保存，请先检查已保存的路线，再决定是否重试。</string>
     <string name="route_save_uncertain">保存被中断，路线可能已保存。请先检查已保存的路线，再决定是否重试。</string>
-    <string name="route_check_saved">查看已保存的路线</string>
+    <string name="route_check_saved">核对同名路线</string>
+    <string name="route_check_title">核对同名路线：%1$s</string>
+    <string name="route_check_hint">保存结果未确认。列表可能仍在更新，内容一致的记录也可能早已存在，不能证明本次保存成功。</string>
+    <string name="route_check_empty">暂未看到同名路线。</string>
+    <string name="route_check_same">内容一致：路点、顺序和停留时间均相同。</string>
+    <string name="route_check_invalid">路线为空或数据无效，无法核对。</string>
+    <string name="route_check_count">路点数量不同：草稿 %1$d 个，已保存 %2$d 个。</string>
+    <string name="route_check_point">位置首次不同：第 %1$d 个路点。</string>
+    <string name="route_check_wait">第 %1$d 个路点的停留时间首次不同：草稿 %2$s 秒，已保存 %3$s 秒。</string>
     <string name="clear_route_name">清空路线名称</string>
     <string name="save_success">保存成功！</string>
     <string name="route_library">路线库</string>

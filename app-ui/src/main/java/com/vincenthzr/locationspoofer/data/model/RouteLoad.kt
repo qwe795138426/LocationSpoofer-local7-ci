@@ -19,6 +19,34 @@ internal sealed interface RouteSource {
     }
 }
 
+/** Keep all historical matches, even when their contents are identical. */
+internal fun List<SavedRoute>.forSaveCheck(attemptedName: String) = filter { it.name == attemptedName }
+
+internal sealed interface RouteComparison {
+    data object Same : RouteComparison
+    data object Unreadable : RouteComparison
+    data object DifferentCount : RouteComparison
+    // Zero-based indices of the first difference in each category.
+    data class Different(val position: Int?, val wait: Int?) : RouteComparison
+}
+
+internal fun compareSavedPoints(draft: List<RoutePoint>, saved: List<RoutePoint>): RouteComparison {
+    if (saved.isEmpty() || draft.isEmpty()) return RouteComparison.Unreadable
+    if (draft.size != saved.size) return RouteComparison.DifferentCount
+    var position: Int? = null
+    var wait: Int? = null
+    for (index in draft.indices) {
+        val a = draft[index]
+        val b = saved[index]
+        if (!validMapPoint(a.lat, a.lng) || !validMapPoint(b.lat, b.lng) ||
+            !a.waitSec.isFinite() || a.waitSec < 0 || !b.waitSec.isFinite() || b.waitSec < 0
+        ) return RouteComparison.Unreadable
+        if (position == null && (a.lat != b.lat || a.lng != b.lng)) position = index
+        if (wait == null && a.waitSec != b.waitSec) wait = index
+    }
+    return if (position == null && wait == null) RouteComparison.Same else RouteComparison.Different(position, wait)
+}
+
 internal enum class LoadDecision { BUSY, STALE, INVALID, CONFIRM, LOAD }
 
 internal class RouteLoad(state: AppState, val source: RouteSource) {

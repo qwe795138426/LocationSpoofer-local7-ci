@@ -106,6 +106,10 @@ fun main() = runBlocking {
         retainedJob.cancelAndJoin()
         check(retainedRequest.state.value == RouteSaveStatus.UNCERTAIN)
         check(session.state.value?.request === retainedRequest)
+        session.checkSaved(retainedRequest)
+        check(session.state.value?.checkingName == "synthetic draft" && !session.close(retainedRequest))
+        session.returnToDraft(retainedRequest)
+        check(session.state.value == reattached && retainedRequest.state.value == RouteSaveStatus.UNCERTAIN)
         var duplicateWrites = 0
         retainedRequest.submit("synthetic draft") { _, _ -> duplicateWrites++ }
         check(duplicateWrites == 0 && session.close(retainedRequest))
@@ -128,6 +132,20 @@ fun main() = runBlocking {
         session.submit(failedRequest, RouteSaveStatus.EDITING) { _, _ -> staleWrites++ }
         check(staleWrites == 0)
         session.updateName(failedRequest, "revised")
+        session.checkSaved(failedRequest)
+        val checking = requireNotNull(session.state.value)
+        check(checking.checkingName == "inspect before retry" && checking.name == "revised")
+        session.updateName(failedRequest, "late edit")
+        session.submit(failedRequest, RouteSaveStatus.FAILED) { _, _ -> staleWrites++ }
+        session.returnToDraft(retainedRequest) // dismissal from another request
+        check(staleWrites == 0 && !session.close(failedRequest) && session.state.value === checking)
+        session.returnToDraft(failedRequest)
+        check(session.state.value == checking.copy(checkingName = null))
+        check(failedRequest.state.value == RouteSaveStatus.FAILED)
+        session.submit(failedRequest, RouteSaveStatus.FAILED) { _, _ -> error("retry failed") }
+        session.checkSaved(failedRequest)
+        check(session.state.value?.checkingName == "revised")
+        session.returnToDraft(failedRequest)
         session.submit(failedRequest, RouteSaveStatus.FAILED) { name, saved ->
             check(name == "revised" && saved == listOf(RoutePoint(0.0, 0.04)))
         }

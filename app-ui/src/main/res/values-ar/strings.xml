@@ -38,6 +38,15 @@
     <string name="route_saving">جارٍ الحفظ…</string>
     <string name="route_retry_save">إعادة محاولة الحفظ</string>
     <string name="route_return_to_draft">العودة إلى المسودة</string>
+    <string name="route_check_saved">مقارنة المسارات بالاسم نفسه</string>
+    <string name="route_check_title">مقارنة المسارات بالاسم نفسه: %1$s</string>
+    <string name="route_check_hint">لم يتأكد الحفظ. قد تكون القائمة قيد التحديث. قد يكون المسار المطابق قديمًا ولا يثبت نجاح هذه المحاولة.</string>
+    <string name="route_check_empty">لا تظهر حاليًا مسارات بهذا الاسم.</string>
+    <string name="route_check_same">النقاط وترتيبها ومدد الانتظار متطابقة.</string>
+    <string name="route_check_invalid">تعذّرت المقارنة: المسار فارغ أو غير صالح.</string>
+    <string name="route_check_count">عدد النقاط مختلف: المسودة %1$d، المحفوظ %2$d.</string>
+    <string name="route_check_point">أول اختلاف في الموقع عند النقطة %1$d.</string>
+    <string name="route_check_wait">أول اختلاف في الانتظار عند النقطة %1$d: المسودة %2$s ث، المحفوظ %3$s ث.</string>
     <string name="route_save_failed">تعذّر التأكد من حفظ المسار. تحقّق من المسارات المحفوظة قبل إعادة المحاولة.</string>
     <string name="save_success">تم الحفظ بنجاح!</string>
     <string name="route_library">مكتبة المسارات</string>
