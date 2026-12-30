@@ -66,7 +66,7 @@ internal fun WaitEditor(draft: RouteWaitDraft, onDismiss: () -> Unit, onApply: (
         },
         confirmButton = {
             TextButton(enabled = index != null && seconds != null, onClick = {
-                if (index != null && seconds != null) onApply(index, seconds)
+                if (index != null && seconds != null) draft.confirm(index, seconds, onApply)
             }) { Text(stringResource(R.string.confirm)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }

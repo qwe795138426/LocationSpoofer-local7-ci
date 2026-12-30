@@ -310,6 +310,8 @@
     <string name="save_route">Save Route</string>
     <string name="route_name">Route Name</string>
     <string name="route_saving">Saving…</string>
+    <string name="route_retry_save">Retry save</string>
+    <string name="route_return_to_draft">Back to draft</string>
     <string name="route_save_failed">Could not confirm the route was saved. Check your saved routes before trying again.</string>
     <string name="route_save_uncertain">The save was interrupted and may have completed. Check your saved routes before trying again.</string>
     <string name="route_check_saved">Check saved routes</string>

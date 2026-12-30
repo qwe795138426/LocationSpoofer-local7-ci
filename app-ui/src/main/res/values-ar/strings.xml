@@ -36,7 +36,9 @@
     <string name="save_route">حفظ المسار</string>
     <string name="route_name">اسم المسار</string>
     <string name="route_saving">جارٍ الحفظ…</string>
-    <string name="route_save_failed">تعذّر حفظ المسار. حاول مرة أخرى.</string>
+    <string name="route_retry_save">إعادة محاولة الحفظ</string>
+    <string name="route_return_to_draft">العودة إلى المسودة</string>
+    <string name="route_save_failed">تعذّر التأكد من حفظ المسار. تحقّق من المسارات المحفوظة قبل إعادة المحاولة.</string>
     <string name="save_success">تم الحفظ بنجاح!</string>
     <string name="route_library">مكتبة المسارات</string>
     <string name="no_saved_routes">لا توجد مسارات محفوظة</string>

@@ -32,6 +32,17 @@ internal class RouteSaveSession {
         }
     }
 
+    // UI events run on Main. Read the latest field even if Compose has not rendered it yet.
+    suspend fun submit(
+        request: RouteSave,
+        displayedStatus: RouteSaveStatus,
+        insert: suspend (String, List<RoutePoint>) -> Unit
+    ) {
+        val current = draft.value ?: return
+        if (current.request !== request || request.state.value != displayedStatus) return
+        request.submit(current.name, insert)
+    }
+
     fun close(request: RouteSave): Boolean {
         while (true) {
             val current = draft.value ?: return false

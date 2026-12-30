@@ -725,13 +725,16 @@ fun RouteTab(
             onDismiss = { viewModel.routeSaveSession.close(draft.request) },
             onCheckSavedRoutes = {
                 val status = draft.request.state.value
-                if (status == RouteSaveStatus.FAILED || status == RouteSaveStatus.UNCERTAIN) showSavedRoutesDialog = true
+                if (viewModel.routeSaveSession.state.value?.request === draft.request &&
+                    (status == RouteSaveStatus.FAILED || status == RouteSaveStatus.UNCERTAIN)
+                ) showSavedRoutesDialog = true
             }
         )
     }
 
-    if (showSavedRoutesDialog) {
+    if (isActive && showSavedRoutesDialog) {
         SavedRoutesDialog(
+            returningToDraft = saveDraft != null,
             uiState = uiState,
             viewModel = viewModel,
             onFocusRoute = {

@@ -37,6 +37,8 @@
     <string name="save_route">保存路线</string>
     <string name="route_name">路线名称</string>
     <string name="route_saving">保存中…</string>
+    <string name="route_retry_save">重试保存</string>
+    <string name="route_return_to_draft">返回草稿</string>
     <string name="route_save_failed">无法确认路线是否已保存，请先检查已保存的路线，再决定是否重试。</string>
     <string name="route_save_uncertain">保存被中断，路线可能已保存。请先检查已保存的路线，再决定是否重试。</string>
     <string name="route_check_saved">查看已保存的路线</string>

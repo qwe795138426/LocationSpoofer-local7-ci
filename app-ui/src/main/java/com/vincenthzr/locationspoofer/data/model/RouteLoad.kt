@@ -8,6 +8,7 @@ internal sealed interface RouteSource {
     val points: List<RoutePoint>
 
     class Saved(val route: SavedRoute) : RouteSource {
+        fun isCurrent(state: AppState) = route in state.savedRoutes
         override val name get() = route.name
         override val points get() = route.points
     }
@@ -32,7 +33,7 @@ internal class RouteLoad(state: AppState, val source: RouteSource) {
         if (current.routePoints !== draft || current.routePlanStage != stage ||
             current.selectedCollectionRouteId != selection) return LoadDecision.STALE
         when (source) {
-            is RouteSource.Saved -> if (source.route !in current.savedRoutes) return LoadDecision.STALE
+            is RouteSource.Saved -> if (!source.isCurrent(current)) return LoadDecision.STALE
             is RouteSource.Collected -> if (source.record != collection) return LoadDecision.STALE
         }
         val points = source.points

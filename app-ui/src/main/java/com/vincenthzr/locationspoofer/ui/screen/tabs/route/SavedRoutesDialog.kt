@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +45,7 @@ import com.vincenthzr.locationspoofer.ui.components.routeLoadAction
 fun SavedRoutesDialog(
     uiState: AppState,
     viewModel: MainViewModel,
+    returningToDraft: Boolean,
     onFocusRoute: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -52,7 +54,7 @@ fun SavedRoutesDialog(
     val routes = remember(uiState.savedRoutes, query) { uiState.savedRoutes.matchingRoutes(query) }
     val listState = rememberLazyListState()
     LaunchedEffect(query) { listState.scrollToItem(0) }
-    var pendingDeleteId by remember { mutableStateOf<Long?>(null) }
+    var pendingDelete by remember(viewModel) { mutableStateOf<RouteSource.Saved?>(null) }
     val loadRoute = routeLoadAction(viewModel, uiState) { source ->
         onFocusRoute()
         onDismiss()
@@ -83,7 +85,7 @@ fun SavedRoutesDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
@@ -117,7 +119,7 @@ fun SavedRoutesDialog(
 
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             Icons.Rounded.Close,
@@ -237,7 +239,7 @@ fun SavedRoutesDialog(
                                     }
 
                                     IconButton(
-                                        onClick = { pendingDeleteId = id },
+                                        onClick = { pendingDelete = RouteSource.Saved(route) },
                                         enabled = id != null,
                                         modifier = Modifier.size(48.dp)
                                     ) {
@@ -263,10 +265,10 @@ fun SavedRoutesDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp)
+                        .heightIn(min = 48.dp)
                 ) {
                     Text(
-                        stringResource(R.string.close),
+                        stringResource(if (returningToDraft) R.string.route_return_to_draft else R.string.close),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -275,23 +277,29 @@ fun SavedRoutesDialog(
         }
     }
 
-    // 按 ID 解析待确认项，列表刷新、重排或同名都不会把确认操作转给另一条路线。
-    pendingDeleteId?.let { id ->
-        val route = uiState.savedRoutes.firstOrNull { it.id == id } ?: return@let
+    // A refresh may reorder rows, but must never retarget or resurrect a confirmation.
+    pendingDelete?.let { target ->
+        val cancel = { if (pendingDelete === target) pendingDelete = null }
+        val route = target.route
+        val id = route.id
+        if (id == null || !target.isCurrent(uiState)) {
+            SideEffect { cancel() }
+            return@let
+        }
         val label = stringResource(R.string.saved_route_label, route.name, id)
         AlertDialog(
-            onDismissRequest = { pendingDeleteId = null },
+            onDismissRequest = cancel,
             title = { Text(stringResource(R.string.saved_route_delete_action, label)) },
             text = { Text(stringResource(R.string.saved_route_delete_message, route.points.size)) },
             dismissButton = {
-                TextButton(onClick = { pendingDeleteId = null }) {
+                TextButton(onClick = cancel) {
                     Text(stringResource(R.string.cancel))
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (pendingDeleteId == id) {
-                        pendingDeleteId = null
+                    if (pendingDelete === target) {
+                        pendingDelete = null
                         viewModel.deleteSavedRoute(route) {
                             Toast.makeText(context, R.string.saved_route_delete_failed, Toast.LENGTH_SHORT).show()
                         }

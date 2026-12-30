@@ -56,10 +56,10 @@ internal fun SaveRouteDialog(
     onCheckSavedRoutes: () -> Unit
 ) {
     val context = LocalContext.current
-    val status by request.state.collectAsState()
+    val status = request.state.collectAsState().value
     val editable = status.editable
     val dismissible = status.dismissible
-    val submit = { viewModel.saveRoute(routeName, request) }
+    val submit = { viewModel.saveRoute(request, status) }
     LaunchedEffect(request, status) {
         if (status == RouteSaveStatus.SAVED) {
             Toast.makeText(context, R.string.save_success, Toast.LENGTH_SHORT).show()
@@ -227,7 +227,11 @@ internal fun SaveRouteDialog(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Text(
-                            text = stringResource(if (status == RouteSaveStatus.SAVING) R.string.route_saving else R.string.save),
+                            text = stringResource(when (status) {
+                                RouteSaveStatus.SAVING -> R.string.route_saving
+                                RouteSaveStatus.FAILED -> R.string.route_retry_save
+                                else -> R.string.save
+                            }),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
                         )

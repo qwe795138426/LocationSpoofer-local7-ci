@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.vincenthzr.locationspoofer.ui.R
 import com.vincenthzr.locationspoofer.data.model.AppState
 import com.vincenthzr.locationspoofer.data.model.RouteSave
+import com.vincenthzr.locationspoofer.data.model.RouteSaveStatus
 import com.vincenthzr.locationspoofer.data.model.MapUndo
 import com.vincenthzr.locationspoofer.data.model.canPickMapPoint
 import com.vincenthzr.locationspoofer.data.model.pickMapPoint
@@ -94,9 +95,9 @@ internal fun MainViewModel.setRouteRunMode(mode: RouteRunMode) {
     _uiState.update { it.copy(routeRunMode = mode) }
 }
 
-internal fun MainViewModel.saveRoute(name: String, request: RouteSave) {
+internal fun MainViewModel.saveRoute(request: RouteSave, displayedStatus: RouteSaveStatus) {
     viewModelScope.launch {
-        request.submit(name) { title, points ->
+        routeSaveSession.submit(request, displayedStatus) { title, points ->
             withContext(Dispatchers.IO) { locationRepository.insertSavedRoute(title, points) }
         }
     }
@@ -107,6 +108,7 @@ internal fun MainViewModel.deleteSavedRoute(
     onFailure: () -> Unit
 ) {
     val id = route.id ?: return onFailure()
+    if (route !in _uiState.value.savedRoutes) return onFailure()
     viewModelScope.launch {
         val deleted = try {
             locationRepository.deleteSavedRouteById(id) == 1

@@ -61,6 +61,12 @@ internal class RouteWaitDraft(val points: List<RoutePoint>) {
 
     val index: Int? get() = pointNumber.value.toIntOrNull()?.takeIf { it in 1..points.size }?.minus(1)
 
+    fun confirm(displayedIndex: Int, displayedSeconds: Double, apply: (Int, Double) -> Unit) {
+        if (index == displayedIndex && parseWaitSeconds(waitValue.value) == displayedSeconds) {
+            apply(displayedIndex, displayedSeconds)
+        }
+    }
+
     fun updateNumber(text: String) {
         val previous = index
         pointNumber.value = text

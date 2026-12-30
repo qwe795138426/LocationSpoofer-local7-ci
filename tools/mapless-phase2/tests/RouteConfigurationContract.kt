@@ -37,6 +37,14 @@ fun main() = runBlocking {
     reattached.updateNumber("1")
     check(reattached.value.value == "2.5")
     check(state.routePoints === points && points[0].waitSec == 2.5) // no write before confirm
+    reattached.updateValue("1.2.3")
+    reattached.confirm(0, 2.5) { _, _ -> error("invalidated input applied") }
+    reattached.updateNumber("2")
+    reattached.updateValue("2,5")
+    reattached.confirm(0, 2.5) { _, _ -> error("previous point applied") }
+    var edited = state
+    reattached.confirm(1, 2.5) { index, seconds -> edited = state.editWait(points, index, seconds) }
+    check(edited.routePoints == listOf(points.first(), points.last().copy(waitSec = 2.5)))
     val replacementPoints = points.toList()
     val holder = kotlinx.coroutines.flow.MutableStateFlow<RouteWaitDraft?>(waitDraft)
     holder.value = RouteWaitDraft(replacementPoints)
@@ -53,6 +61,29 @@ fun main() = runBlocking {
     val saved = SavedRoute("synthetic route", points, 7)
     val draft = listOf(RoutePoint(10.0, 20.0))
     val context = AppState(routePoints = draft, savedRoutes = listOf(saved), useRealRoute = true)
+    // Edit -> save -> synthetic storage round trip -> list refresh -> replace draft.
+    val session = RouteSaveSession()
+    session.open(edited.routePoints)
+    val save = requireNotNull(session.state.value).request
+    session.updateName(save, saved.name)
+    var library = context
+    session.submit(save, RouteSaveStatus.EDITING) { title, submitted ->
+        val row = SavedRoute(title, SavedRouteJson.decode(SavedRouteJson.encode(submitted)), 8)
+        library = context.copy(savedRoutes = listOf(row, saved))
+    }
+    check(save.state.value == RouteSaveStatus.SAVED && session.close(save))
+    val selected = RouteSource.Saved(library.savedRoutes.first())
+    val replace = RouteLoad(library, selected)
+    check(replace.decision(library, null, false) == LoadDecision.CONFIRM)
+    check(library.routePoints === draft) // no replacement on cancel
+    val reordered = library.copy(savedRoutes = library.savedRoutes.reversed())
+    check(selected.isCurrent(reordered) && !selected.isCurrent(context))
+    val changedRow = selected.route.copy(points = points)
+    val refreshed = library.copy(savedRoutes = listOf(saved, changedRow))
+    check(!selected.isCurrent(refreshed) && replace.decision(refreshed, null, true) == LoadDecision.STALE)
+    check(replace.decision(reordered, null, true) == LoadDecision.LOAD)
+    check(replace.loaded(reordered).routePoints == edited.routePoints)
+
     val request = RouteLoad(context, RouteSource.Saved(saved))
     check(request.decision(context, null, false) == LoadDecision.CONFIRM)
     check(request.decision(context, null, true) == LoadDecision.LOAD)
